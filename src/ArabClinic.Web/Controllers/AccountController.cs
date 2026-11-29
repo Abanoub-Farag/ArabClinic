@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 
 using ArabClinic.Application.Accounts;
+using ArabClinic.Application.Specializations;
 using ArabClinic.Web.Models.Account;
 
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace ArabClinic.Web.Controllers;
 
 public sealed class AccountController(
-    IAccountService accountService) : Controller
+    IAccountService accountService,
+    ISpecializationService specializationService) : Controller
 {
     [AllowAnonymous]
     [HttpGet]
@@ -114,7 +116,154 @@ public sealed class AccountController(
             return NotFound();
         }
 
-        return View(profile);
+        var model = new AccountProfileViewModel
+        {
+            FullName = profile.FullName,
+            Email = profile.Email,
+            PhoneNumber = profile.PhoneNumber,
+            Patient = profile.Patient is null ? null : new PatientProfileViewModel
+            {
+                DateOfBirth = profile.Patient.DateOfBirth,
+                Gender = profile.Patient.Gender,
+                Address = profile.Patient.Address,
+                Allergies = profile.Patient.Allergies,
+                MedicalHistory = profile.Patient.MedicalHistory
+            },
+            Doctor = profile.Doctor is null ? null : new DoctorProfileViewModel
+            {
+                SpecializationId = profile.Doctor.SpecializationId,
+                ConsultationFee = profile.Doctor.ConsultationFee,
+                IsApproved = profile.Doctor.IsApproved,
+                Location = profile.Doctor.Location,
+                SlotDurationMinutes = profile.Doctor.SlotDurationMinutes,
+                Schedules = profile.Doctor.Schedules.Select(item => new DoctorScheduleEditViewModel
+                {
+                    DayOfWeek = item.DayOfWeek,
+                    StartTime = item.StartTime,
+                    EndTime = item.EndTime
+                }).ToList(),
+                DaysOff = profile.Doctor.DaysOff.Select(item => new DoctorDayOffEditViewModel
+                {
+                    StartDateTime = item.StartDateTime,
+                    EndDateTime = item.EndDateTime,
+                    Reason = item.Reason
+                }).ToList()
+            }
+        };
+        await PopulateProfileOptionsAsync(model, profile);
+        return View(model);
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(AccountProfileViewModel model)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Challenge();
+        }
+
+        var profile = await accountService.GetProfileAsync(userId);
+        if (profile is null)
+        {
+            return NotFound();
+        }
+
+        if (ModelState.IsValid)
+        {
+            var patient = model.Patient is null ? null : new PatientProfileUpdate(
+                model.Patient.DateOfBirth!.Value,
+                model.Patient.Gender,
+                model.Patient.Address,
+                model.Patient.Allergies,
+                model.Patient.MedicalHistory);
+            var doctor = model.Doctor is null ? null : new DoctorProfileUpdate(
+                model.Doctor.SpecializationId,
+                model.Doctor.ConsultationFee,
+                model.Doctor.Location,
+                model.Doctor.SlotDurationMinutes,
+                model.Doctor.Schedules
+                    .Where(item => item.DayOfWeek.HasValue && item.StartTime.HasValue && item.EndTime.HasValue)
+                    .Select(item => new DoctorScheduleUpdate(item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value))
+                    .ToArray(),
+                model.Doctor.DaysOff
+                    .Where(item => item.StartDateTime.HasValue && item.EndDateTime.HasValue)
+                    .Select(item => new DoctorDayOffUpdate(item.StartDateTime!.Value, item.EndDateTime!.Value, item.Reason))
+                    .ToArray());
+
+            var result = await accountService.UpdateProfileAsync(userId,
+                new UpdateAccountProfileRequest(model.FullName, model.Email, model.PhoneNumber, patient, doctor));
+            if (result.Succeeded)
+            {
+                TempData["ProfileMessage"] = "Your profile has been updated.";
+                return RedirectToAction(nameof(Profile));
+            }
+
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error);
+            }
+        }
+
+        await PopulateProfileOptionsAsync(model, profile);
+        return View(model);
+    }
+
+    private async Task PopulateProfileOptionsAsync(AccountProfileViewModel model, AccountProfile profile)
+    {
+        model.ShowPatientProfile = profile.Patient is not null;
+        model.ShowDoctorProfile = profile.Doctor is not null;
+        model.Roles = profile.Roles;
+        model.Specializations = model.ShowDoctorProfile
+            ? (await specializationService.GetAllAsync())
+                .Select(item => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(item.Name, item.SpecializationId.ToString()))
+                .ToArray()
+            : [];
+
+        if (model.Patient is null && profile.Patient is not null)
+        {
+            model.Patient = new PatientProfileViewModel
+            {
+                DateOfBirth = profile.Patient.DateOfBirth,
+                Gender = profile.Patient.Gender,
+                Address = profile.Patient.Address,
+                Allergies = profile.Patient.Allergies,
+                MedicalHistory = profile.Patient.MedicalHistory
+            };
+        }
+
+        if (model.Doctor is null && profile.Doctor is not null)
+        {
+            model.Doctor = new DoctorProfileViewModel
+            {
+                SpecializationId = profile.Doctor.SpecializationId,
+                ConsultationFee = profile.Doctor.ConsultationFee,
+                IsApproved = profile.Doctor.IsApproved,
+                Location = profile.Doctor.Location,
+                SlotDurationMinutes = profile.Doctor.SlotDurationMinutes,
+                Schedules = profile.Doctor.Schedules.Select(item => new DoctorScheduleEditViewModel
+                {
+                    DayOfWeek = item.DayOfWeek,
+                    StartTime = item.StartTime,
+                    EndTime = item.EndTime
+                }).ToList(),
+                DaysOff = profile.Doctor.DaysOff.Select(item => new DoctorDayOffEditViewModel
+                {
+                    StartDateTime = item.StartDateTime,
+                    EndDateTime = item.EndDateTime,
+                    Reason = item.Reason
+                }).ToList()
+            };
+        }
+
+        if (model.Doctor is not null)
+        {
+            model.Doctor.IsApproved = profile.Doctor?.IsApproved ?? false;
+            if (model.Doctor.Schedules.Count == 0) model.Doctor.Schedules.Add(new DoctorScheduleEditViewModel());
+            if (model.Doctor.DaysOff.Count == 0) model.Doctor.DaysOff.Add(new DoctorDayOffEditViewModel());
+        }
     }
 
     [Authorize]

@@ -100,7 +100,7 @@ public sealed class PatientsController(
     [Authorize(Roles = ClinicRoles.Admin + "," + ClinicRoles.Patient)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        if (User.IsInRole(ClinicRoles.Patient) && id.ToString() != User.FindFirstValue(ClaimTypes.NameIdentifier)) return Forbid();
+        if (User.IsInRole(ClinicRoles.Patient)) return RedirectToAction("Profile", "Account");
         var patient = await patientService.GetByIdAsync(id, cancellationToken);
         if (patient is null)
         {
@@ -123,7 +123,7 @@ public sealed class PatientsController(
     [Authorize(Roles = ClinicRoles.Admin + "," + ClinicRoles.Patient)]
     public async Task<IActionResult> Edit(Guid id, PatientFormViewModel model, CancellationToken cancellationToken)
     {
-        if (User.IsInRole(ClinicRoles.Patient) && id.ToString() != User.FindFirstValue(ClaimTypes.NameIdentifier)) return Forbid();
+        if (User.IsInRole(ClinicRoles.Patient)) return RedirectToAction("Profile", "Account");
         if (!ModelState.IsValid)
         {
             return View(model);
