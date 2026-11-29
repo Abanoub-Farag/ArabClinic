@@ -65,4 +65,10 @@ public sealed class Patient : Entity
         IsArchived = true;
         ArchivedAt = DateTime.UtcNow;
     }
+
+    public void Restore()
+    {
+        IsArchived = false;
+        ArchivedAt = null;
+    }
 }

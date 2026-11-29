@@ -11,6 +11,13 @@ public sealed class PatientService(IPatientRepository repository) : IPatientServ
         return patients.Select(Map).ToArray();
     }
 
+    public async Task<IReadOnlyList<PatientDto>> GetArchivedAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var patients = await repository.GetArchivedAsync(cancellationToken);
+        return patients.Select(Map).ToArray();
+    }
+
     public async Task<PatientDto?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -60,6 +67,21 @@ public sealed class PatientService(IPatientRepository repository) : IPatientServ
         }
 
         patient.Archive();
+        await repository.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RestoreAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var patient = await repository.GetArchivedByIdAsync(id, cancellationToken);
+        if (patient is null)
+        {
+            return false;
+        }
+
+        patient.Restore();
         await repository.SaveChangesAsync(cancellationToken);
         return true;
     }

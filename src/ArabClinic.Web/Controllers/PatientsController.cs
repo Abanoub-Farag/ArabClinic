@@ -25,6 +25,14 @@ public sealed class PatientsController(
             patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
     }
 
+    [Authorize(Roles = ClinicRoles.Admin)]
+    public async Task<IActionResult> Archived(CancellationToken cancellationToken)
+    {
+        var patients = await patientService.GetArchivedAsync(cancellationToken);
+        return View(patients.Select(patient => new PatientListItemViewModel(
+            patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
+    }
+
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
         var patient = await patientService.GetByIdAsync(id, cancellationToken);
@@ -174,5 +182,20 @@ public sealed class PatientsController(
         await patientService.DeleteAsync(id, cancellationToken);
         TempData["PatientMessage"] = "Patient archived successfully.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.Admin)]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken)
+    {
+        var restored = await patientService.RestoreAsync(id, cancellationToken);
+        if (!restored)
+        {
+            return NotFound();
+        }
+
+        TempData["PatientMessage"] = "Patient restored successfully.";
+        return RedirectToAction(nameof(Archived));
     }
 }
