@@ -44,4 +44,16 @@ public sealed class PatientTests
         Assert.Equal("Ahmed Ali", patient.FullName);
         Assert.Equal(new DateOnly(1990, 1, 1), patient.DateOfBirth);
     }
+
+    [Fact]
+    public void RestoreClearsArchiveStateAndTimestamp()
+    {
+        var patient = new Patient("Ahmed Ali", new DateOnly(1990, 1, 1));
+        patient.Archive();
+
+        patient.Restore();
+
+        Assert.False(patient.IsArchived);
+        Assert.Null(patient.ArchivedAt);
+    }
 }

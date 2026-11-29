@@ -41,4 +41,36 @@ public sealed class PatientRepositoryTests
 
         Assert.Null(await repository.GetByIdAsync(patient.Id));
     }
+
+    [Fact]
+    public async Task RepositoryListsArchivedPatientsAndRestoresTheSelectedRecord()
+    {
+        var options = new DbContextOptionsBuilder<ArabClinicDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var dbContext = new ArabClinicDbContext(options);
+        var repository = new PatientRepository(dbContext);
+        var activePatient = new Patient("Active Patient", new DateOnly(1990, 1, 1));
+        var archivedPatient = new Patient("Archived Patient", new DateOnly(1992, 2, 2));
+        archivedPatient.Archive();
+        await repository.AddAsync(activePatient);
+        await repository.AddAsync(archivedPatient);
+        await repository.SaveChangesAsync();
+
+        var archived = await repository.GetArchivedAsync();
+
+        Assert.Single(archived);
+        Assert.Equal(archivedPatient.Id, archived[0].Id);
+        var selected = await repository.GetArchivedByIdAsync(archivedPatient.Id);
+        Assert.NotNull(selected);
+        selected.Restore();
+        await repository.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        Assert.Empty(await repository.GetArchivedAsync());
+        Assert.Equal(2, (await repository.GetAllAsync()).Count);
+        var restored = await repository.GetByIdAsync(archivedPatient.Id);
+        Assert.NotNull(restored);
+        Assert.Null(restored.ArchivedAt);
+    }
 }
