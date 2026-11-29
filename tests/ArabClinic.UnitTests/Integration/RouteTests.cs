@@ -31,6 +31,17 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
         Assert.StartsWith("/Account/Login", response.Headers.Location.OriginalString);
     }
 
+    [Fact]
+    public async Task ChangePasswordRequiresAuthentication()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/Account/ChangePassword");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.StartsWith("/Account/Login", response.Headers.Location.OriginalString);
+    }
+
     [Theory]
     [InlineData("/")]
     [InlineData("/Doctors")]
@@ -40,6 +51,7 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
     [InlineData("/Patients")]
     [InlineData("/Patients/Create")]
     [InlineData("/Account/Profile")]
+    [InlineData("/Account/ChangePassword")]
     [InlineData("/MedicalRecords/CreateVisit")]
     [InlineData("/Invoices")]
     [InlineData("/Notifications")]

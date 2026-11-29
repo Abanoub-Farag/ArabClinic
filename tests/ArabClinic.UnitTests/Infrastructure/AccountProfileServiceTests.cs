@@ -20,6 +20,47 @@ namespace ArabClinic.UnitTests.Infrastructure;
 public sealed class AccountProfileServiceTests
 {
     [Fact]
+    public async Task ChangePasswordRequiresTheCurrentPasswordAndRefreshesSignIn()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("password@test.local");
+
+        var result = await test.Service.ChangePasswordAsync(user.Id, "Strong-Pass123!", "New-Strong456!");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(user.Id, test.SignInManager.RefreshedUserId);
+        Assert.True((await test.UserManager.CheckPasswordAsync(user, "New-Strong456!")));
+        Assert.False(await test.UserManager.CheckPasswordAsync(user, "Strong-Pass123!"));
+    }
+
+    [Fact]
+    public async Task ChangePasswordRejectsAnIncorrectCurrentPassword()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("password@test.local");
+
+        var result = await test.Service.ChangePasswordAsync(user.Id, "Wrong-Password123!", "New-Strong456!");
+
+        Assert.False(result.Succeeded);
+        Assert.NotEmpty(result.Errors);
+        Assert.Null(test.SignInManager.RefreshedUserId);
+        Assert.True(await test.UserManager.CheckPasswordAsync(user, "Strong-Pass123!"));
+    }
+
+    [Fact]
+    public async Task ChangePasswordRejectsNewPasswordThatFailsIdentityPolicy()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("password@test.local");
+
+        var result = await test.Service.ChangePasswordAsync(user.Id, "Strong-Pass123!", "weak");
+
+        Assert.False(result.Succeeded);
+        Assert.NotEmpty(result.Errors);
+        Assert.True(await test.UserManager.CheckPasswordAsync(user, "Strong-Pass123!"));
+    }
+
+    [Fact]
     public async Task GetProfileReturnsTheAuthenticatedUsersPatientFields()
     {
         await using var test = await TestContext.CreateAsync();
