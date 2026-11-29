@@ -28,7 +28,7 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
 
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
-        Assert.StartsWith("/Account/Login", response.Headers.Location.OriginalString);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
 
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
-        Assert.StartsWith("/Account/Login", response.Headers.Location.OriginalString);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
     }
 
     [Theory]

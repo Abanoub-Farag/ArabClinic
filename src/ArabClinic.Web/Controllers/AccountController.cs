@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.Globalization;
+using System.Security.Claims;
 
 using ArabClinic.Application.Accounts;
 using ArabClinic.Application.Specializations;
@@ -218,7 +219,7 @@ public sealed class AccountController(
         model.Roles = profile.Roles;
         model.Specializations = model.ShowDoctorProfile
             ? (await specializationService.GetAllAsync())
-                .Select(item => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(item.Name, item.SpecializationId.ToString()))
+                .Select(item => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(item.Name, item.SpecializationId.ToString(CultureInfo.InvariantCulture)))
                 .ToArray()
             : [];
 

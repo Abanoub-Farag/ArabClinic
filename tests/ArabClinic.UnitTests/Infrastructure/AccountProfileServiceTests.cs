@@ -137,6 +137,7 @@ public sealed class AccountProfileServiceTests
     {
         await using var test = await TestContext.CreateAsync();
         var user = await test.CreatePatientAsync("patient@test.local");
+        var originalFullName = user.FullName;
         var other = await test.CreateUserAsync("other@test.local", ClinicRoles.Admin);
         test.Db.Patients.Add(new Patient("Old Name", new DateOnly(1990, 3, 4), "Female") { UserId = user.Id });
         await test.Db.SaveChangesAsync();
@@ -149,7 +150,7 @@ public sealed class AccountProfileServiceTests
         var persistedUser = await test.Db.Users.AsNoTracking().SingleAsync(item => item.Id == user.Id);
         var persistedPatient = await test.Db.Patients.AsNoTracking().SingleAsync(item => item.UserId == user.Id);
         Assert.Equal("patient@test.local", persistedUser.Email);
-        Assert.Equal("Old Name", persistedUser.FullName);
+        Assert.Equal(originalFullName, persistedUser.FullName);
         Assert.Equal("Old Name", persistedPatient.FullName);
         Assert.Null(persistedPatient.MedicalHistory);
     }
