@@ -276,4 +276,22 @@ public sealed class AccountService(
         await signInManager.RefreshSignInAsync(user);
         return new AccountResult(true, []);
     }
+
+    public async Task<AccountResult> ChangePasswordAsync(string userId, string currentPassword, string newPassword)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return new AccountResult(false, ["Account not found."]);
+        }
+
+        var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            return new AccountResult(false, result.Errors.Select(error => error.Description).ToArray());
+        }
+
+        await signInManager.RefreshSignInAsync(user);
+        return new AccountResult(true, []);
+    }
 }

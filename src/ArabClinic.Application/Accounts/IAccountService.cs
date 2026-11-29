@@ -11,4 +11,6 @@ public interface IAccountService
     Task<AccountProfile?> GetProfileAsync(string userId);
 
     Task<AccountResult> UpdateProfileAsync(string userId, UpdateAccountProfileRequest request);
+
+    Task<AccountResult> ChangePasswordAsync(string userId, string currentPassword, string newPassword);
 }

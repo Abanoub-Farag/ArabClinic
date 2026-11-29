@@ -17,7 +17,10 @@
                     }
                 </div>
             </div>
-            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Back to dashboard</a>
+            <div class="d-flex gap-2">
+                <a asp-action="ChangePassword" class="btn btn-outline-primary rounded-pill">Change password</a>
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Back to dashboard</a>
+            </div>
         </div>
 
         @if (TempData["ProfileMessage"] is string message)
