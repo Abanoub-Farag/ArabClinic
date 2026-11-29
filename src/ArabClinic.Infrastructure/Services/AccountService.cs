@@ -1,9 +1,11 @@
 using ArabClinic.Application.Accounts;
+using ArabClinic.Domain.Doctors;
 using ArabClinic.Domain.Patients;
 using ArabClinic.Domain.Users;
 using ArabClinic.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArabClinic.Infrastructure.Services;
 
@@ -79,6 +81,199 @@ public sealed class AccountService(
             return null;
         }
         var roles = await userManager.GetRolesAsync(user);
-        return new AccountProfile(user.FullName, user.Email ?? string.Empty, user.PhoneNumber, roles.ToArray());
+        var profileFullName = user.FullName;
+        PatientProfile? patientProfile = null;
+        DoctorProfile? doctorProfile = null;
+
+        if (roles.Contains(ClinicRoles.Patient))
+        {
+            var patient = await dbContext.Patients.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.UserId == user.Id);
+            if (patient is not null)
+            {
+                profileFullName = patient.FullName;
+                patientProfile = new PatientProfile(patient.DateOfBirth, patient.Gender, patient.Address,
+                    patient.Allergies, patient.MedicalHistory);
+            }
+        }
+
+        if (roles.Contains(ClinicRoles.Doctor))
+        {
+            var doctor = await dbContext.Doctors.AsNoTracking()
+                .Include(item => item.Specialization)
+                .Include(item => item.Schedules)
+                .Include(item => item.DaysOff)
+                .FirstOrDefaultAsync(item => item.DoctorId == user.Id);
+            if (doctor is not null)
+            {
+                doctorProfile = new DoctorProfile(
+                    doctor.SpecializationId,
+                    doctor.Specialization?.Name ?? "General",
+                    doctor.ConsultationFee,
+                    doctor.IsApproved,
+                    doctor.Location,
+                    doctor.SlotDurationMinutes,
+                    doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
+                        .Select(item => new DoctorScheduleProfile(item.DayOfWeek, item.StartTime, item.EndTime)).ToArray(),
+                    doctor.DaysOff.OrderBy(item => item.StartDateTime)
+                        .Select(item => new DoctorDayOffProfile(item.StartDateTime, item.EndDateTime, item.Reason)).ToArray());
+            }
+        }
+
+        return new AccountProfile(profileFullName, user.Email ?? string.Empty, user.PhoneNumber,
+            roles.ToArray(), patientProfile, doctorProfile);
+    }
+
+    public async Task<AccountResult> UpdateProfileAsync(string userId, UpdateAccountProfileRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return new AccountResult(false, ["Account not found."]);
+        }
+
+        var fullName = request.FullName.Trim();
+        var email = request.Email.Trim();
+        if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 200)
+        {
+            return new AccountResult(false, ["Name is required and must be 200 characters or fewer."]);
+        }
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+        {
+            return new AccountResult(false, ["Enter a valid email address."]);
+        }
+        if (request.PhoneNumber?.Length > 50)
+        {
+            return new AccountResult(false, ["Phone number must be 50 characters or fewer."]);
+        }
+        if (!string.IsNullOrWhiteSpace(request.PhoneNumber) &&
+            !new System.ComponentModel.DataAnnotations.PhoneAttribute().IsValid(request.PhoneNumber))
+        {
+            return new AccountResult(false, ["Enter a valid phone number."]);
+        }
+
+        var roles = await userManager.GetRolesAsync(user);
+        var patient = roles.Contains(ClinicRoles.Patient) ? await dbContext.Patients
+            .FirstOrDefaultAsync(item => item.UserId == user.Id) : null;
+        var doctor = roles.Contains(ClinicRoles.Doctor) ? await dbContext.Doctors
+            .Include(item => item.Schedules)
+            .Include(item => item.DaysOff)
+            .FirstOrDefaultAsync(item => item.DoctorId == user.Id) : null;
+
+        if (request.Patient is not null && (!roles.Contains(ClinicRoles.Patient) || patient is null))
+        {
+            return new AccountResult(false, ["This account cannot update a patient profile."]);
+        }
+        if (request.Doctor is not null && (!roles.Contains(ClinicRoles.Doctor) || doctor is null))
+        {
+            return new AccountResult(false, ["This account cannot update a doctor profile."]);
+        }
+        if (patient is not null && request.Patient is null)
+        {
+            return new AccountResult(false, ["Patient profile details are required for this update."]);
+        }
+        if (doctor is not null && request.Doctor is null)
+        {
+            return new AccountResult(false, ["Doctor profile details are required for this update."]);
+        }
+
+        if (request.Patient is not null)
+        {
+            if (request.Patient.DateOfBirth > DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                return new AccountResult(false, ["Date of birth cannot be in the future."]);
+            }
+            if (string.IsNullOrWhiteSpace(request.Patient.Gender) || request.Patient.Gender.Trim().Length > 50 ||
+                request.Patient.Address?.Length > 500 || request.Patient.Allergies?.Length > 1000 ||
+                request.Patient.MedicalHistory?.Length > 2000)
+            {
+                return new AccountResult(false, ["Patient profile values exceed the allowed limits."]);
+            }
+            patient!.UpdateFullDetails(fullName, request.Patient.DateOfBirth, request.Patient.Gender,
+                request.Patient.Address, request.Patient.Allergies, request.Patient.MedicalHistory);
+        }
+
+        if (request.Doctor is not null)
+        {
+            var doctorRequest = request.Doctor;
+            if (!await dbContext.Specializations.AnyAsync(item => item.SpecializationId == doctorRequest.SpecializationId))
+            {
+                return new AccountResult(false, ["Choose a valid specialization."]);
+            }
+            if (doctorRequest.ConsultationFee is < 0 or > 100000)
+            {
+                return new AccountResult(false, ["Consultation fee must be between 0 and 100000."]);
+            }
+            if (string.IsNullOrWhiteSpace(doctorRequest.Location) || doctorRequest.Location.Trim().Length > 200)
+            {
+                return new AccountResult(false, ["Clinic location is required and must be 200 characters or fewer."]);
+            }
+            if (doctorRequest.SlotDurationMinutes is not (15 or 20 or 30 or 45 or 60))
+            {
+                return new AccountResult(false, ["Slot duration must be 15, 20, 30, 45 or 60 minutes."]);
+            }
+
+            if (doctorRequest.Schedules is null || doctorRequest.DaysOff is null)
+            {
+                return new AccountResult(false, ["Doctor schedules and days off must be provided."]);
+            }
+            var schedules = doctorRequest.Schedules;
+            if (schedules.Any(item => !Enum.IsDefined(item.DayOfWeek) || item.StartTime < TimeSpan.Zero ||
+                    item.StartTime >= TimeSpan.FromHours(24) || item.EndTime > TimeSpan.FromHours(24) || item.EndTime <= item.StartTime))
+            {
+                return new AccountResult(false, ["Each schedule must have a valid day and an end time after its start time."]);
+            }
+            if (schedules.GroupBy(item => item.DayOfWeek).Any(group =>
+                    group.OrderBy(item => item.StartTime).Zip(group.OrderBy(item => item.StartTime).Skip(1),
+                        (first, next) => first.EndTime > next.StartTime).Any(overlaps => overlaps)))
+            {
+                return new AccountResult(false, ["Doctor schedule times cannot overlap on the same day."]);
+            }
+            if (doctorRequest.DaysOff.Any(item => item.EndDateTime <= item.StartDateTime || item.Reason?.Length > 500))
+            {
+                return new AccountResult(false, ["Each day off must have a valid date range and a reason of 500 characters or fewer."]);
+            }
+
+            doctor!.SpecializationId = doctorRequest.SpecializationId;
+            doctor.ConsultationFee = doctorRequest.ConsultationFee;
+            doctor.Location = doctorRequest.Location.Trim();
+            doctor.SlotDurationMinutes = doctorRequest.SlotDurationMinutes;
+            dbContext.DoctorSchedules.RemoveRange(doctor.Schedules);
+            doctor.Schedules = doctorRequest.Schedules.Select(item => new DoctorSchedule
+            {
+                DoctorId = doctor.DoctorId,
+                DayOfWeek = item.DayOfWeek,
+                StartTime = item.StartTime,
+                EndTime = item.EndTime
+            }).ToList();
+            dbContext.DoctorDaysOff.RemoveRange(doctor.DaysOff);
+            doctor.DaysOff = doctorRequest.DaysOff.Select(item => new DoctorDayOff
+            {
+                DoctorId = doctor.DoctorId,
+                StartDateTime = item.StartDateTime,
+                EndDateTime = item.EndDateTime,
+                Reason = item.Reason?.Trim()
+            }).ToList();
+        }
+
+        var emailChanged = !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase);
+        user.FullName = fullName;
+        user.Email = email;
+        user.UserName = email;
+        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        if (emailChanged)
+        {
+            user.EmailConfirmed = false;
+        }
+
+        var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return new AccountResult(false, result.Errors.Select(error => error.Description).ToArray());
+        }
+
+        await signInManager.RefreshSignInAsync(user);
+        return new AccountResult(true, []);
     }
 }

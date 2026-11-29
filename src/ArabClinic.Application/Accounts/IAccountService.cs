@@ -9,4 +9,6 @@ public interface IAccountService
     Task LogoutAsync();
 
     Task<AccountProfile?> GetProfileAsync(string userId);
+
+    Task<AccountResult> UpdateProfileAsync(string userId, UpdateAccountProfileRequest request);
 }
