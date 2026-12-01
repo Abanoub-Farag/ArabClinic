@@ -42,6 +42,17 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
         Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
     }
 
+    [Fact]
+    public async Task DoctorScheduleRequiresDoctorRole()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/Doctors/Schedule");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
+    }
+
     [Theory]
     [InlineData("/")]
     [InlineData("/Doctors")]
