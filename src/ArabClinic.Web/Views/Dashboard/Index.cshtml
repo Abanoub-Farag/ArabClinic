@@ -14,8 +14,9 @@
     }
     else if (role == ClinicRoles.Doctor)
     {
-        <div class="col-md-6"><a class="feature-tile text-decoration-none" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar-week"></i><h3>My appointments</h3><p>Confirm and complete your clinical schedule.</p></a></div>
-        <div class="col-md-6"><a class="feature-tile text-decoration-none" asp-controller="Notifications" asp-action="Index"><i class="bi bi-bell"></i><h3>Notifications</h3><p>Review appointment updates.</p></a></div>
+        <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Doctors" asp-action="Schedule"><i class="bi bi-clock-history"></i><h3>Working schedule</h3><p>Manage weekly clinic hours and planned leave.</p></a></div>
+        <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar-week"></i><h3>My appointments</h3><p>Confirm and complete your clinical schedule.</p></a></div>
+        <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Notifications" asp-action="Index"><i class="bi bi-bell"></i><h3>Notifications</h3><p>Review appointment updates.</p></a></div>
     }
     else
     {
