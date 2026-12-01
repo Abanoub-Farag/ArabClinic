@@ -1,7 +1,6 @@
 using System.Security.Claims;
 
 using ArabClinic.Application.Doctors;
-using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
 using ArabClinic.Domain.Users;
 using ArabClinic.Web.Models.Doctors;
