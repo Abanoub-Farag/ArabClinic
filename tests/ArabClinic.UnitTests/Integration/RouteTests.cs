@@ -12,10 +12,45 @@ namespace ArabClinic.UnitTests.Integration;
 public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
 {
     private readonly HttpClient _client;
+    private readonly ArabClinicWebApplicationFactory _factory;
 
     public RouteTests(ArabClinicWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task AccountProfileRequiresAuthentication()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/Account/Profile");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task ChangePasswordRequiresAuthentication()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/Account/ChangePassword");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task DoctorScheduleRequiresDoctorRole()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/Doctors/Schedule");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
     }
 
     [Theory]
@@ -26,6 +61,8 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
     [InlineData("/Appointments/Create")]
     [InlineData("/Patients")]
     [InlineData("/Patients/Create")]
+    [InlineData("/Account/Profile")]
+    [InlineData("/Account/ChangePassword")]
     [InlineData("/MedicalRecords/CreateVisit")]
     [InlineData("/Invoices")]
     [InlineData("/Notifications")]

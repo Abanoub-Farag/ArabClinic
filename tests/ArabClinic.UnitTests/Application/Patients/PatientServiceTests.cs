@@ -102,6 +102,34 @@ public sealed class PatientServiceTests
     }
 
     [Fact]
+    public async Task RestoreReturnsArchivedPatientToActiveDirectory()
+    {
+        var patient = new Patient("Ahmed Ali", new DateOnly(1990, 1, 1));
+        patient.Archive();
+        var repository = new FakePatientRepository(patient);
+        var service = new PatientService(repository);
+
+        var restored = await service.RestoreAsync(patient.Id);
+
+        Assert.True(restored);
+        Assert.False(patient.IsArchived);
+        Assert.Null(patient.ArchivedAt);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task RestoreReturnsFalseForActiveOrMissingPatient()
+    {
+        var patient = new Patient("Ahmed Ali", new DateOnly(1990, 1, 1));
+        var repository = new FakePatientRepository(patient);
+        var service = new PatientService(repository);
+
+        Assert.False(await service.RestoreAsync(patient.Id));
+        Assert.False(await service.RestoreAsync(Guid.NewGuid()));
+        Assert.Equal(0, repository.SaveCount);
+    }
+
+    [Fact]
     public async Task CreateRejectsInvalidName()
     {
         var repository = new FakePatientRepository();
@@ -122,8 +150,14 @@ public sealed class PatientServiceTests
         public Task<IReadOnlyList<Patient>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Patient>>(Patients);
 
+        public Task<IReadOnlyList<Patient>> GetArchivedAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Patient>>(Patients.Where(patient => patient.IsArchived).ToArray());
+
         public Task<Patient?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Patients.SingleOrDefault(patient => patient.Id == id));
+
+        public Task<Patient?> GetArchivedByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Patients.SingleOrDefault(patient => patient.Id == id && patient.IsArchived));
 
         public Task AddAsync(Patient patient, CancellationToken cancellationToken = default)
         {

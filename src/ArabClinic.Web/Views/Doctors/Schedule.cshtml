@@ -1,0 +1,60 @@
+@model DoctorScheduleViewModel
+@{
+    ViewData["Title"] = "Working schedule";
+    ViewData["BodyClass"] = "doctors-page";
+}
+
+<div class="container py-4" style="max-width: 1000px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div><h1 class="fw-bold mb-1">Working schedule</h1><p class="text-muted mb-0">Manage your weekly clinic hours and planned leave.</p></div>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Dashboard</a>
+    </div>
+    @if (TempData["ScheduleMessage"] is string message) { <div class="alert alert-success" role="status">@message</div> }
+    <form asp-action="Schedule" method="post">
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+        <section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3"><div><h2 class="h4 fw-bold mb-1">Weekly hours</h2><p class="text-muted mb-0">Add one or more time ranges for each working day.</p></div><button type="button" class="btn btn-outline-primary" data-add="schedule">Add hours</button></div>
+            <div id="schedule-rows" data-next="@Model.Schedules.Count">
+                @for (var i = 0; i < Model.Schedules.Count; i++)
+                {
+                    <div class="row g-2 align-items-end mb-2 schedule-row">
+                        <div class="col-md-5"><label class="form-label">Day</label><select asp-for="Schedules[i].DayOfWeek" class="form-select"><option value="">Select day</option>@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }</select></div>
+                        <div class="col-md-3"><label class="form-label">From</label><input name="Schedules[@i].StartTime" value="@Model.Schedules[i].StartTime?.ToString(@"hh\:mm")" type="time" class="form-control" /></div>
+                        <div class="col-md-3"><label class="form-label">To</label><input name="Schedules[@i].EndTime" value="@Model.Schedules[i].EndTime?.ToString(@"hh\:mm")" type="time" class="form-control" /></div>
+                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger" data-remove aria-label="Remove hours">×</button></div>
+                    </div>
+                }
+            </div>
+        </section>
+        <section class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3"><div><h2 class="h4 fw-bold mb-1">Planned leave</h2><p class="text-muted mb-0">Appointments overlapping these periods won’t be available.</p></div><button type="button" class="btn btn-outline-primary" data-add="leave">Add leave</button></div>
+            <div id="leave-rows" data-next="@Model.DaysOff.Count">
+                @for (var i = 0; i < Model.DaysOff.Count; i++)
+                {
+                    <div class="row g-2 align-items-end mb-2 leave-row">
+                        <div class="col-md-3"><label class="form-label">Starts</label><input asp-for="DaysOff[i].StartDateTime" type="datetime-local" class="form-control" /></div>
+                        <div class="col-md-3"><label class="form-label">Ends</label><input asp-for="DaysOff[i].EndDateTime" type="datetime-local" class="form-control" /></div>
+                        <div class="col-md-5"><label class="form-label">Reason (optional)</label><input asp-for="DaysOff[i].Reason" class="form-control" maxlength="500" /></div>
+                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger" data-remove aria-label="Remove leave">×</button></div>
+                    </div>
+                }
+            </div>
+        </section>
+        <button type="submit" class="btn btn-primary rounded-pill px-4">Save schedule</button>
+    </form>
+</div>
+
+<template id="schedule-template"><div class="row g-2 align-items-end mb-2 schedule-row"><div class="col-md-5"><label class="form-label">Day</label><select name="Schedules[__index__].DayOfWeek" class="form-select"><option value="">Select day</option>@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }</select></div><div class="col-md-3"><label class="form-label">From</label><input name="Schedules[__index__].StartTime" type="time" class="form-control" /></div><div class="col-md-3"><label class="form-label">To</label><input name="Schedules[__index__].EndTime" type="time" class="form-control" /></div><div class="col-md-1"><button type="button" class="btn btn-outline-danger" data-remove aria-label="Remove hours">×</button></div></div></template>
+<template id="leave-template"><div class="row g-2 align-items-end mb-2 leave-row"><div class="col-md-3"><label class="form-label">Starts</label><input name="DaysOff[__index__].StartDateTime" type="datetime-local" class="form-control" /></div><div class="col-md-3"><label class="form-label">Ends</label><input name="DaysOff[__index__].EndDateTime" type="datetime-local" class="form-control" /></div><div class="col-md-5"><label class="form-label">Reason (optional)</label><input name="DaysOff[__index__].Reason" maxlength="500" class="form-control" /></div><div class="col-md-1"><button type="button" class="btn btn-outline-danger" data-remove aria-label="Remove leave">×</button></div></div></template>
+<script>
+    document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => {
+        const kind = button.dataset.add, container = document.getElementById(kind === "schedule" ? "schedule-rows" : "leave-rows");
+        const index = Number(container.dataset.next++), template = document.getElementById(`${kind}-template`).innerHTML;
+        container.insertAdjacentHTML("beforeend", template.replaceAll("__index__", index));
+    }));
+    document.addEventListener("click", event => { if (event.target instanceof Element && event.target.matches("[data-remove]")) event.target.closest(".schedule-row, .leave-row").remove(); });
+    document.querySelector("form").addEventListener("submit", () => {
+        document.querySelectorAll("#schedule-rows .schedule-row").forEach((row, index) => row.querySelectorAll("input, select").forEach(field => field.name = field.name.replace(/Schedules\[\d+\]/, `Schedules[${index}]`)));
+        document.querySelectorAll("#leave-rows .leave-row").forEach((row, index) => row.querySelectorAll("input").forEach(field => field.name = field.name.replace(/DaysOff\[\d+\]/, `DaysOff[${index}]`)));
+    });
+</script>

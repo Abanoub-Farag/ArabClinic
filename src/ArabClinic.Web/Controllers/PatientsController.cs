@@ -25,6 +25,14 @@ public sealed class PatientsController(
             patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
     }
 
+    [Authorize(Roles = ClinicRoles.Admin)]
+    public async Task<IActionResult> Archived(CancellationToken cancellationToken)
+    {
+        var patients = await patientService.GetArchivedAsync(cancellationToken);
+        return View(patients.Select(patient => new PatientListItemViewModel(
+            patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
+    }
+
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
         var patient = await patientService.GetByIdAsync(id, cancellationToken);
@@ -100,7 +108,7 @@ public sealed class PatientsController(
     [Authorize(Roles = ClinicRoles.Admin + "," + ClinicRoles.Patient)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        if (User.IsInRole(ClinicRoles.Patient) && id.ToString() != User.FindFirstValue(ClaimTypes.NameIdentifier)) return Forbid();
+        if (User.IsInRole(ClinicRoles.Patient)) return RedirectToAction("Profile", "Account");
         var patient = await patientService.GetByIdAsync(id, cancellationToken);
         if (patient is null)
         {
@@ -123,7 +131,7 @@ public sealed class PatientsController(
     [Authorize(Roles = ClinicRoles.Admin + "," + ClinicRoles.Patient)]
     public async Task<IActionResult> Edit(Guid id, PatientFormViewModel model, CancellationToken cancellationToken)
     {
-        if (User.IsInRole(ClinicRoles.Patient) && id.ToString() != User.FindFirstValue(ClaimTypes.NameIdentifier)) return Forbid();
+        if (User.IsInRole(ClinicRoles.Patient)) return RedirectToAction("Profile", "Account");
         if (!ModelState.IsValid)
         {
             return View(model);
@@ -174,5 +182,20 @@ public sealed class PatientsController(
         await patientService.DeleteAsync(id, cancellationToken);
         TempData["PatientMessage"] = "Patient archived successfully.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.Admin)]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken)
+    {
+        var restored = await patientService.RestoreAsync(id, cancellationToken);
+        if (!restored)
+        {
+            return NotFound();
+        }
+
+        TempData["PatientMessage"] = "Patient restored successfully.";
+        return RedirectToAction(nameof(Archived));
     }
 }
