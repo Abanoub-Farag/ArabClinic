@@ -133,7 +133,7 @@ public sealed class AccountProfileServiceTests
         Assert.NotNull(updatedUser);
         Assert.Equal("new@test.local", updatedUser.Email);
         Assert.Equal("new@test.local", updatedUser.UserName);
-        Assert.False(updatedUser.EmailConfirmed);
+        Assert.True(updatedUser.EmailConfirmed);
         Assert.Equal("New Name", updatedUser.FullName);
 
         var updatedPatient = await test.Db.Patients.AsNoTracking().SingleAsync(item => item.UserId == user.Id);

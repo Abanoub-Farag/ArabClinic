@@ -14,14 +14,14 @@ public sealed class ClinicSettingsController(IClinicSettingsService service) : C
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var item = await service.GetAsync(cancellationToken);
-        return View(new ClinicSettingsViewModel { ClinicName = item.ClinicName, ContactEmail = item.ContactEmail, Phone = item.Phone, Address = item.Address, OpeningHours = item.OpeningHours });
+        return View(new ClinicSettingsViewModel { ClinicName = item.ClinicName, ContactEmail = item.ContactEmail, Phone = item.Phone, Address = item.Address, OpeningHours = item.OpeningHours, RequireEmailConfirmation = item.RequireEmailConfirmation });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(ClinicSettingsViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return View(model);
-        await service.UpdateAsync(new ClinicSettingsDto(model.ClinicName, model.ContactEmail, model.Phone, model.Address, model.OpeningHours), cancellationToken);
+        await service.UpdateAsync(new ClinicSettingsDto(model.ClinicName, model.ContactEmail, model.Phone, model.Address, model.OpeningHours, model.RequireEmailConfirmation), cancellationToken);
         TempData["SettingsMessage"] = "Clinic settings saved.";
         return RedirectToAction(nameof(Index));
     }

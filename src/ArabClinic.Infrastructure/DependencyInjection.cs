@@ -57,7 +57,12 @@ public static class DependencyInjection
         services.AddScoped<INotificationChannelSender, NotificationChannelSender>();
         services.AddHostedService<NotificationDeliveryWorker>();
         services.AddScoped<IAccountService, AccountService>();
-        services.AddScoped<IAccountMessageSender, SmtpAccountMessageSender>();
+        services.AddHttpClient("brevo", client =>
+        {
+            client.BaseAddress = new Uri("https://api.brevo.com/v3/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddScoped<IAccountMessageSender, BrevoAccountMessageSender>();
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);

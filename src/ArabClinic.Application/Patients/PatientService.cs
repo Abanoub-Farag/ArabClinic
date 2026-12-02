@@ -18,6 +18,14 @@ public sealed class PatientService(IPatientRepository repository) : IPatientServ
         return patients.Select(Map).ToArray();
     }
 
+    public async Task<IReadOnlyList<PatientDto>> GetAssignedToDoctorAsync(
+        string doctorId,
+        CancellationToken cancellationToken = default)
+    {
+        var patients = await repository.GetAssignedToDoctorAsync(doctorId, cancellationToken);
+        return patients.Select(Map).ToArray();
+    }
+
     public async Task<PatientDto?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)

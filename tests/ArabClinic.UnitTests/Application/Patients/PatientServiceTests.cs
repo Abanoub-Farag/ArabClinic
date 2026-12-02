@@ -45,6 +45,18 @@ public sealed class PatientServiceTests
     }
 
     [Fact]
+    public async Task AssignedPatientsAreMappedForDoctorWorkspace()
+    {
+        var patient = new Patient("Assigned Patient", new DateOnly(1990, 1, 1));
+        var service = new PatientService(new FakePatientRepository(patient));
+
+        var result = await service.GetAssignedToDoctorAsync("doctor-1");
+
+        Assert.Single(result);
+        Assert.Equal(patient.Id, result[0].Id);
+    }
+
+    [Fact]
     public async Task UpdateChangesExistingPatient()
     {
         var patient = new Patient("Ahmed Ali", new DateOnly(1990, 1, 1));
@@ -172,5 +184,8 @@ public sealed class PatientServiceTests
             SaveCount++;
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<Patient>> GetAssignedToDoctorAsync(string doctorId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Patient>>(Patients.Where(patient => !patient.IsArchived).ToArray());
     }
 }

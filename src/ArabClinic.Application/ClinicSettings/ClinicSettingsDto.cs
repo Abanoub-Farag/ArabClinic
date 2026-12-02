@@ -1,6 +1,12 @@
 namespace ArabClinic.Application.ClinicSettings;
 
-public sealed record ClinicSettingsDto(string ClinicName, string ContactEmail, string Phone, string Address, string OpeningHours);
+public sealed record ClinicSettingsDto(
+    string ClinicName,
+    string ContactEmail,
+    string Phone,
+    string Address,
+    string OpeningHours,
+    bool RequireEmailConfirmation);
 
 public interface IClinicSettingsService
 {

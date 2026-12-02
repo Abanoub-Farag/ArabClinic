@@ -1,3 +1,27 @@
 @model IReadOnlyList<ArabClinic.Domain.Common.AuditLog>
-@{ ViewData["Title"]="Audit log"; }
-<div class="container py-4"><h1>Audit log</h1><div class="card rounded-4 overflow-hidden"><div class="table-responsive"><table class="table"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead><tbody>@foreach(var x in Model){<tr><td>@x.CreatedAt.ToString("u")</td><td>@(x.UserId??"System")</td><td>@x.Action</td><td>@x.EntityType #@x.EntityId</td><td>@x.Details</td><td>@x.IpAddress</td></tr>}</tbody></table></div></div></div>
+@{
+    ViewData["Title"] = "Audit logs";
+    var userNames = ViewBag.UserNames as IReadOnlyDictionary<string, string> ?? new Dictionary<string, string>();
+    var actions = ViewBag.Actions as IReadOnlyList<string> ?? [];
+    var entities = ViewBag.Entities as IReadOnlyList<string> ?? [];
+}
+<div class="container py-3">
+    <div class="workspace-toolbar"><div><h1>Audit logs</h1><p>Trace important actions across clinical and administrative workflows.</p></div><span class="text-muted small">Showing up to 500 recent events</span></div>
+    <form method="get" class="card border-0 rounded-4 p-3 mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-3"><label for="audit-search" class="form-label">Search</label><input id="audit-search" name="search" value="@ViewData["Search"]" class="form-control" placeholder="User, record, or details" /></div>
+            <div class="col-md-3 col-lg-2"><label for="audit-action" class="form-label">Action</label><select id="audit-action" name="action" class="form-select"><option value="">All actions</option>@foreach(var value in actions){<option selected="@(ViewData["Action"]?.ToString() == value)">@value</option>}</select></div>
+            <div class="col-md-3 col-lg-2"><label for="audit-entity" class="form-label">Area</label><select id="audit-entity" name="entity" class="form-select"><option value="">All areas</option>@foreach(var value in entities){<option selected="@(ViewData["Entity"]?.ToString() == value)">@value</option>}</select></div>
+            <div class="col-md-3 col-lg-2"><label for="audit-from" class="form-label">From</label><input id="audit-from" name="from" type="date" value="@ViewData["From"]" class="form-control" /></div>
+            <div class="col-md-3 col-lg-2"><label for="audit-to" class="form-label">To</label><input id="audit-to" name="to" type="date" value="@ViewData["To"]" class="form-control" /></div>
+            <div class="col-lg-1 d-flex gap-1"><button class="btn btn-primary" aria-label="Apply filters"><i class="bi bi-funnel"></i></button><a asp-action="Audit" class="btn btn-outline-secondary" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a></div>
+        </div>
+    </form>
+    @if (Model.Count == 0) { <div class="empty-state"><div class="empty-icon"><i class="bi bi-shield-check"></i></div><h2 class="h4">No audit events found</h2><p>Change or clear the selected filters.</p></div> }
+    else
+    {
+        <div class="patient-table-card table-responsive"><table class="table patient-table align-middle mb-0"><thead><tr><th>Timestamp</th><th>Performed by</th><th>Action</th><th>Area / record</th><th>Details</th><th>Source</th></tr></thead><tbody>
+        @foreach(var item in Model){<tr><td class="text-nowrap"><strong>@item.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</strong><br/><small class="text-muted">@item.CreatedAt.ToLocalTime().ToString("HH:mm:ss")</small></td><td>@(item.UserId is not null && userNames.TryGetValue(item.UserId, out var name) ? name : "System")</td><td><span class="badge bg-primary-subtle text-primary">@item.Action</span></td><td><strong>@item.EntityType</strong><br/><small class="text-muted">@(string.IsNullOrWhiteSpace(item.EntityId) ? "General" : item.EntityId)</small></td><td class="audit-details">@(string.IsNullOrWhiteSpace(item.Details) ? "No additional details" : item.Details)</td><td><code>@(item.IpAddress ?? "Internal")</code></td></tr>}
+        </tbody></table></div>
+    }
+</div>

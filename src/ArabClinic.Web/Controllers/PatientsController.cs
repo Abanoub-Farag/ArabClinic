@@ -20,10 +20,27 @@ public sealed class PatientsController(
     IAccountService accountService) : Controller
 {
     [Authorize(Roles = ClinicRoles.Admin)]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? search, CancellationToken cancellationToken)
     {
         var patients = await patientService.GetAllAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(search))
+            patients = patients.Where(patient => patient.FullName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        ViewData["Search"] = search;
         return View(patients.Select(patient => new PatientListItemViewModel(
+            patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
+    }
+
+    [Authorize(Roles = ClinicRoles.Doctor)]
+    public async Task<IActionResult> Assigned(string? search, CancellationToken cancellationToken)
+    {
+        var doctorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(doctorId)) return Challenge();
+        var patients = await patientService.GetAssignedToDoctorAsync(doctorId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(search))
+            patients = patients.Where(patient => patient.FullName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        ViewData["AssignedPatients"] = true;
+        ViewData["Search"] = search;
+        return View("Index", patients.Select(patient => new PatientListItemViewModel(
             patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
     }
 

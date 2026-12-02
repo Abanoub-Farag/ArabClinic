@@ -23,6 +23,16 @@ public sealed class PatientRepository(ArabClinicDbContext dbContext) : IPatientR
             .OrderBy(patient => patient.ArchivedAt)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Patient>> GetAssignedToDoctorAsync(
+        string doctorId,
+        CancellationToken cancellationToken = default) =>
+        await dbContext.Patients
+            .AsNoTracking()
+            .Where(patient => !patient.IsArchived && patient.Appointments.Any(appointment =>
+                appointment.DoctorId == doctorId && appointment.Status != "Cancelled" && appointment.Status != "Rejected"))
+            .OrderBy(patient => patient.FullName)
+            .ToListAsync(cancellationToken);
+
     public Task<Patient?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default) =>

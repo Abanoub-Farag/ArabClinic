@@ -22,7 +22,21 @@ public sealed class AdminDoctorsController(
     IAccountService accounts,
     ArabClinicDbContext db) : Controller
 {
-    public async Task<IActionResult> Index(CancellationToken cancellationToken) => View(await admin.GetAllAsync(cancellationToken));
+    public async Task<IActionResult> Index(string? search, bool? active, CancellationToken cancellationToken)
+    {
+        var doctors = await admin.GetAllAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            doctors = doctors.Where(item => item.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.Email.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.SpecializationName.Contains(term, StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+        if (active.HasValue) doctors = doctors.Where(item => item.IsApproved == active.Value).ToArray();
+        ViewData["Search"] = search;
+        ViewData["Active"] = active;
+        return View(doctors);
+    }
     public async Task<IActionResult> ChangeRequests(CancellationToken cancellationToken) => View(await db.DoctorProfileChangeRequests.AsNoTracking().Where(x => x.Status == "Pending").OrderBy(x => x.RequestedAt).ToListAsync(cancellationToken));
     [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> ReviewChange(int id, bool approve, string? notes, CancellationToken ct) { var request = await db.DoctorProfileChangeRequests.FindAsync([id], ct); if (request is null || request.Status != "Pending") return NotFound(); if (approve) { var doctor = await db.Doctors.FindAsync([request.DoctorId], ct); if (doctor is null) return NotFound(); doctor.SpecializationId = request.RequestedSpecializationId; doctor.ConsultationFee = request.RequestedConsultationFee; } request.Status = approve ? "Approved" : "Rejected"; request.ReviewNotes = notes; request.ReviewedAt = DateTime.UtcNow; db.AuditLogs.Add(new ArabClinic.Domain.Common.AuditLog { UserId = User.FindFirstValue(ClaimTypes.NameIdentifier), Action = request.Status, EntityType = "DoctorProfileChangeRequest", EntityId = id.ToString(CultureInfo.InvariantCulture), Details = notes }); await db.SaveChangesAsync(ct); return RedirectToAction(nameof(ChangeRequests)); }
     public async Task<IActionResult> Create(CancellationToken cancellationToken)

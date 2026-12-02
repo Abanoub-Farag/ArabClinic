@@ -1,3 +1,4 @@
+using ArabClinic.Domain.Appointments;
 using ArabClinic.Domain.Patients;
 using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Infrastructure.Persistence.Repositories;
@@ -72,5 +73,25 @@ public sealed class PatientRepositoryTests
         var restored = await repository.GetByIdAsync(archivedPatient.Id);
         Assert.NotNull(restored);
         Assert.Null(restored.ArchivedAt);
+    }
+
+    [Fact]
+    public async Task RepositoryReturnsOnlyActivePatientsAssignedToDoctor()
+    {
+        var options = new DbContextOptionsBuilder<ArabClinicDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var dbContext = new ArabClinicDbContext(options);
+        var assigned = new Patient("Assigned", new DateOnly(1990, 1, 1));
+        var other = new Patient("Other", new DateOnly(1991, 1, 1));
+        dbContext.Patients.AddRange(assigned, other);
+        dbContext.Appointments.AddRange(
+            new Appointment { PatientId = assigned.Id, Patient = assigned, DoctorId = "doctor-1", StartDateTime = DateTime.UtcNow, EndDateTime = DateTime.UtcNow.AddMinutes(30) },
+            new Appointment { PatientId = other.Id, Patient = other, DoctorId = "doctor-2", StartDateTime = DateTime.UtcNow, EndDateTime = DateTime.UtcNow.AddMinutes(30) });
+        await dbContext.SaveChangesAsync();
+
+        var result = await new PatientRepository(dbContext).GetAssignedToDoctorAsync("doctor-1");
+
+        Assert.Single(result);
+        Assert.Equal(assigned.Id, result[0].Id);
     }
 }

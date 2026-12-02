@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using Microsoft.AspNetCore.Mvc.Rendering;
+
 namespace ArabClinic.Web.Models;
 
 public sealed class SpecializationAdminViewModel
@@ -11,4 +13,9 @@ public sealed class SpecializationAdminViewModel
 
     [StringLength(1000)]
     public string? Description { get; set; }
+
+    [Display(Name = "Department")]
+    public int? DepartmentId { get; set; }
+
+    public IReadOnlyList<SelectListItem> Departments { get; set; } = [];
 }

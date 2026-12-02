@@ -11,7 +11,8 @@ public sealed class ClinicSettingsService(ArabClinicDbContext dbContext) : IClin
     public async Task<ClinicSettingsDto> GetAsync(CancellationToken cancellationToken = default)
     {
         var item = await dbContext.ClinicSettings.AsNoTracking().SingleOrDefaultAsync(cancellationToken) ?? new ClinicSettings();
-        return new ClinicSettingsDto(item.ClinicName, item.ContactEmail, item.Phone, item.Address, item.OpeningHours);
+        return new ClinicSettingsDto(item.ClinicName, item.ContactEmail, item.Phone, item.Address,
+            item.OpeningHours, item.RequireEmailConfirmation);
     }
 
     public async Task UpdateAsync(ClinicSettingsDto settings, CancellationToken cancellationToken = default)
@@ -23,6 +24,7 @@ public sealed class ClinicSettingsService(ArabClinicDbContext dbContext) : IClin
         item.Phone = settings.Phone.Trim();
         item.Address = settings.Address.Trim();
         item.OpeningHours = settings.OpeningHours.Trim();
+        item.RequireEmailConfirmation = settings.RequireEmailConfirmation;
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

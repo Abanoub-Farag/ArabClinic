@@ -10,8 +10,8 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
         <div>
-            <h1 class="fw-bold mb-1">Clinic Appointments</h1>
-            <p class="text-muted mb-0">Track scheduled patient consultations, clinical completions, and cancellations.</p>
+            <h1 class="fw-bold mb-1">@(User.IsInRole("Admin") ? "Clinic Appointments" : "My Appointments")</h1>
+            <p class="text-muted mb-0">@(User.IsInRole("Doctor") ? "Review your clinical schedule and update visit status." : User.IsInRole("Patient") ? "Review upcoming visits, booking details, and appointment history." : "Track scheduled consultations, clinical completions, and cancellations.")</p>
         </div>
         <div class="d-flex gap-2"><a asp-action="Calendar" class="btn btn-outline-primary rounded-pill px-4"><i class="bi bi-calendar3 me-1"></i> Calendar</a>
         @if (User.IsInRole("Patient") || User.IsInRole("Admin"))
@@ -37,6 +37,8 @@
         <a asp-action="Index" asp-route-status="Scheduled" class="btn btn-sm rounded-pill @(currentStatus == "Scheduled" ? "btn-primary" : "btn-outline-secondary")">
             <i class="bi bi-clock me-1"></i> Scheduled
         </a>
+        <a asp-action="Index" asp-route-status="Pending" class="btn btn-sm rounded-pill @(currentStatus == "Pending" ? "btn-primary" : "btn-outline-secondary")"><i class="bi bi-hourglass me-1"></i>Pending</a>
+        <a asp-action="Index" asp-route-status="Confirmed" class="btn btn-sm rounded-pill @(currentStatus == "Confirmed" ? "btn-primary" : "btn-outline-secondary")"><i class="bi bi-check-circle me-1"></i>Confirmed</a>
         <a asp-action="Index" asp-route-status="Completed" class="btn btn-sm rounded-pill @(currentStatus == "Completed" ? "btn-primary" : "btn-outline-secondary")">
             <i class="bi bi-check2-circle me-1"></i> Completed
         </a>

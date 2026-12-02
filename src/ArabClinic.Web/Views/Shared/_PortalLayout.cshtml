@@ -1,0 +1,161 @@
+@using ArabClinic.Domain.Users
+@using System.Globalization
+@using ArabClinic.Application.ClinicSettings
+@inject IClinicSettingsService ClinicSettingsService
+@{
+    var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
+    string T(string english, string arabic) => isArabic ? arabic : english;
+    var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var role = User.IsInRole(ClinicRoles.Admin) ? ClinicRoles.Admin : User.IsInRole(ClinicRoles.Doctor) ? ClinicRoles.Doctor : ClinicRoles.Patient;
+    var localizedRole = role == ClinicRoles.Admin ? T("Admin", "مسؤول النظام") : role == ClinicRoles.Doctor ? T("Doctor", "طبيب") : T("Patient", "مريض");
+    bool Active(string targetController, params string[] actions) =>
+        controller.Equals(targetController, StringComparison.OrdinalIgnoreCase) &&
+        (actions.Length == 0 || actions.Contains(action, StringComparer.OrdinalIgnoreCase));
+    string ActiveClass(string targetController, params string[] actions) => Active(targetController, actions) ? "active" : string.Empty;
+}
+<!DOCTYPE html>
+<html lang="@(isArabic ? "ar" : "en")" dir="@(isArabic ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - @clinicSettings.ClinicName</title>
+    <link rel="icon" href="~/assets/img/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Montserrat:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="@(isArabic ? Url.Content("~/assets/vendor/bootstrap/css/bootstrap.rtl.min.css") : Url.Content("~/assets/vendor/bootstrap/css/bootstrap.min.css"))" />
+    <link rel="stylesheet" href="~/assets/vendor/bootstrap-icons/bootstrap-icons.css" />
+    <link rel="stylesheet" href="~/assets/vendor/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/assets/css/main.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="portal-body @ViewData["BodyClass"]">
+    <a class="skip-link" href="#portal-content">@T("Skip to main content", "تخطي إلى المحتوى الرئيسي")</a>
+    <div class="portal-shell">
+        <aside class="portal-sidebar" id="portal-sidebar" aria-label="@T("Workspace navigation", "تنقل مساحة العمل")">
+            <a asp-controller="Dashboard" asp-action="Index" class="portal-brand">
+                <span class="portal-brand-mark"><i class="bi bi-heart-pulse-fill"></i></span>
+                <span><strong>@clinicSettings.ClinicName</strong><small>@localizedRole @T("workspace", "— مساحة العمل")</small></span>
+            </a>
+            <nav class="portal-navigation">
+                <div class="portal-nav-label">@T("Overview", "نظرة عامة")</div>
+                <a asp-controller="Dashboard" asp-action="Index" class="portal-nav-link @ActiveClass("Dashboard")"><i class="bi bi-grid-1x2"></i><span>@T("Dashboard", "لوحة التحكم")</span></a>
+                @if (role == ClinicRoles.Admin)
+                {
+                    <a asp-controller="Analytics" asp-action="Index" class="portal-nav-link @ActiveClass("Analytics")"><i class="bi bi-graph-up-arrow"></i><span>@T("Analytics & reports", "التحليلات والتقارير")</span></a>
+                    <details class="portal-nav-group" open="@(controller is "AdminDoctors" or "Patients" or "Specializations" or "Operations" ? "open" : null)">
+                        <summary><span><i class="bi bi-hospital"></i>@T("Clinical management", "الإدارة الطبية")</span><i class="bi bi-chevron-down"></i></summary>
+                        <a asp-controller="AdminDoctors" asp-action="Index" class="@ActiveClass("AdminDoctors", "Index", "Create")">@T("Doctors", "الأطباء")</a>
+                        <a asp-controller="Patients" asp-action="Index" class="@ActiveClass("Patients", "Index", "Details", "Create", "Edit")">@T("Patients", "المرضى")</a>
+                        <a asp-controller="Operations" asp-action="Departments" class="@ActiveClass("Operations", "Departments")">@T("Departments", "الأقسام")</a>
+                        <a asp-controller="Specializations" asp-action="Index" class="@ActiveClass("Specializations")">@T("Specializations", "التخصصات")</a>
+                    </details>
+                    <details class="portal-nav-group" open="@(controller == "Appointments" ? "open" : null)">
+                        <summary><span><i class="bi bi-calendar3"></i>@T("Appointments", "المواعيد")</span><i class="bi bi-chevron-down"></i></summary>
+                        <a asp-controller="Appointments" asp-action="Index" class="@ActiveClass("Appointments", "Index", "Details")">@T("Appointment list", "قائمة المواعيد")</a>
+                        <a asp-controller="Appointments" asp-action="Calendar" class="@ActiveClass("Appointments", "Calendar")">@T("Calendar", "التقويم")</a>
+                        <a asp-controller="Appointments" asp-action="Create" class="@ActiveClass("Appointments", "Create")">@T("Create appointment", "إنشاء موعد")</a>
+                    </details>
+                    <details class="portal-nav-group" open="@(controller == "Invoices" ? "open" : null)">
+                        <summary><span><i class="bi bi-wallet2"></i>@T("Financial management", "الإدارة المالية")</span><i class="bi bi-chevron-down"></i></summary>
+                        <a asp-controller="Invoices" asp-action="Index" class="@ActiveClass("Invoices")">@T("Invoices & payments", "الفواتير والمدفوعات")</a>
+                    </details>
+                    <details class="portal-nav-group" open="@(controller is "Notifications" or "Operations" || (controller == "AdminDoctors" && action == "ChangeRequests") ? "open" : null)">
+                        <summary><span><i class="bi bi-inboxes"></i>@T("Operations", "العمليات")</span><i class="bi bi-chevron-down"></i></summary>
+                        <a asp-controller="Operations" asp-action="Contacts" class="@ActiveClass("Operations", "Contacts")">@T("Contact inbox", "صندوق التواصل")</a>
+                        <a asp-controller="Notifications" asp-action="Index" class="@ActiveClass("Notifications")">@T("Notifications", "الإشعارات")</a>
+                        <a asp-controller="AdminDoctors" asp-action="ChangeRequests" class="@ActiveClass("AdminDoctors", "ChangeRequests")">@T("Doctor change requests", "طلبات تعديل الأطباء")</a>
+                        <a asp-controller="Operations" asp-action="Audit" class="@ActiveClass("Operations", "Audit")">@T("Audit logs", "سجلات التدقيق")</a>
+                    </details>
+                    <div class="portal-nav-label">@T("Settings", "الإعدادات")</div>
+                    <a asp-controller="ClinicSettings" asp-action="Index" class="portal-nav-link @ActiveClass("ClinicSettings")"><i class="bi bi-sliders"></i><span>@T("Clinic settings", "إعدادات العيادة")</span></a>
+                    <a asp-controller="Patients" asp-action="Archived" class="portal-nav-link @ActiveClass("Patients", "Archived")"><i class="bi bi-archive"></i><span>@T("Archived patients", "المرضى المؤرشفون")</span></a>
+                }
+                else if (role == ClinicRoles.Doctor)
+                {
+                    <div class="portal-nav-label">@T("Clinical workflow", "سير العمل الطبي")</div>
+                    <a asp-controller="Appointments" asp-action="Calendar" class="portal-nav-link @ActiveClass("Appointments", "Calendar")"><i class="bi bi-calendar3"></i><span>@T("Appointment calendar", "تقويم المواعيد")</span></a>
+                    <a asp-controller="Appointments" asp-action="Index" class="portal-nav-link @ActiveClass("Appointments", "Index", "Details")"><i class="bi bi-calendar2-check"></i><span>@T("My appointments", "مواعيدي")</span></a>
+                    <a asp-controller="Patients" asp-action="Assigned" class="portal-nav-link @ActiveClass("Patients", "Assigned", "Details")"><i class="bi bi-people"></i><span>@T("Assigned patients", "المرضى المسندون")</span></a>
+                    <a asp-controller="MedicalRecords" asp-action="CreateVisit" class="portal-nav-link @ActiveClass("MedicalRecords")"><i class="bi bi-file-medical"></i><span>@T("Medical records", "السجلات الطبية")</span></a>
+                    <a asp-controller="Doctors" asp-action="Schedule" class="portal-nav-link @ActiveClass("Doctors", "Schedule")"><i class="bi bi-clock-history"></i><span>@T("Availability & schedule", "التوفر والجدول")</span></a>
+                    <div class="portal-nav-label">@T("Account", "الحساب")</div>
+                    <a asp-controller="Notifications" asp-action="Index" class="portal-nav-link @ActiveClass("Notifications")"><i class="bi bi-bell"></i><span>@T("Notifications", "الإشعارات")</span></a>
+                    <a asp-controller="Account" asp-action="Profile" class="portal-nav-link @ActiveClass("Account")"><i class="bi bi-person-gear"></i><span>@T("Profile settings", "إعدادات الملف")</span></a>
+                }
+                else
+                {
+                    <div class="portal-nav-label">@T("My care", "رعايتي")</div>
+                    <a asp-controller="Appointments" asp-action="Index" class="portal-nav-link @ActiveClass("Appointments", "Index", "Details")"><i class="bi bi-calendar2-check"></i><span>@T("My appointments", "مواعيدي")</span></a>
+                    <a asp-controller="Appointments" asp-action="Create" class="portal-nav-link @ActiveClass("Appointments", "Create")"><i class="bi bi-calendar-plus"></i><span>@T("Book appointment", "حجز موعد")</span></a>
+                    <a asp-controller="Patients" asp-action="MyProfile" class="portal-nav-link @ActiveClass("Patients")"><i class="bi bi-file-medical"></i><span>@T("Records & prescriptions", "السجلات والوصفات")</span></a>
+                    <a asp-controller="Invoices" asp-action="My" class="portal-nav-link @ActiveClass("Invoices")"><i class="bi bi-receipt"></i><span>@T("Invoices & payments", "الفواتير والمدفوعات")</span></a>
+                    <div class="portal-nav-label">@T("Account", "الحساب")</div>
+                    <a asp-controller="Notifications" asp-action="Index" class="portal-nav-link @ActiveClass("Notifications")"><i class="bi bi-bell"></i><span>@T("Notifications", "الإشعارات")</span></a>
+                    <a asp-controller="Account" asp-action="Profile" class="portal-nav-link @ActiveClass("Account")"><i class="bi bi-person-gear"></i><span>@T("Profile & settings", "الملف والإعدادات")</span></a>
+                }
+            </nav>
+            <div class="portal-sidebar-footer">
+                <a asp-controller="Home" asp-action="Index"><i class="bi bi-box-arrow-up-right"></i>@T("Open public website", "فتح الموقع العام")</a>
+            </div>
+        </aside>
+        <button class="portal-sidebar-backdrop" type="button" data-sidebar-close aria-label="@T("Close navigation", "إغلاق التنقل")"></button>
+        <div class="portal-workspace">
+            <header class="portal-topbar">
+                <div class="d-flex align-items-center gap-3">
+                    <button type="button" class="portal-menu-toggle" data-sidebar-toggle aria-controls="portal-sidebar" aria-expanded="false"><i class="bi bi-list"></i><span class="visually-hidden">@T("Open navigation", "فتح التنقل")</span></button>
+                    <div class="portal-page-context"><small>@localizedRole</small><strong>@(ViewData["Title"] ?? T("Workspace", "مساحة العمل"))</strong></div>
+                </div>
+                <div class="portal-global-actions">
+                    <a asp-controller="Notifications" asp-action="Index" class="portal-icon-button" aria-label="@T("Notifications", "الإشعارات")"><i class="bi bi-bell"></i></a>
+                    <form asp-controller="Culture" asp-action="Set" method="post" class="m-0">
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                        <button name="culture" value="@(isArabic ? "en-US" : "ar-EG")" class="portal-icon-button" aria-label="@T("Change language", "تغيير اللغة")"><i class="bi bi-translate"></i></button>
+                    </form>
+                    <button type="button" class="portal-icon-button theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars"></i></button>
+                    <div class="dropdown">
+                        <button class="portal-account-button dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="portal-avatar">@((User.Identity?.Name ?? "U")[0])</span><span class="d-none d-md-block"><strong>@User.Identity?.Name</strong><small>@localizedRole</small></span></button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="bi bi-person me-2"></i>@T("Profile settings", "إعدادات الملف")</a></li>
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-shield-lock me-2"></i>@T("Change password", "تغيير كلمة المرور")</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>@T("Sign out", "تسجيل الخروج")</button></form></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+            <main id="portal-content" class="portal-content" tabindex="-1">
+                <nav class="portal-breadcrumb" aria-label="breadcrumb"><a asp-controller="Dashboard" asp-action="Index">@T("Dashboard", "لوحة التحكم")</a><i class="bi bi-chevron-right"></i><span>@(ViewData["Title"] ?? T("Workspace", "مساحة العمل"))</span></nav>
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+    <script src="~/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/assets/js/main.js" asp-append-version="true"></script>
+    @if (isArabic) { <script src="~/assets/js/ar-localization.js" asp-append-version="true"></script><script src="~/assets/js/ar-localization-extended.js" asp-append-version="true"></script> }
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const body = document.body;
+            const applyTheme = theme => {
+                root.dataset.theme = theme;
+                document.querySelectorAll(".theme-toggle i").forEach(icon => icon.className = theme === "dark" ? "bi bi-sun" : "bi bi-moon-stars");
+            };
+            applyTheme(localStorage.getItem("arabclinic-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+            document.querySelectorAll(".theme-toggle").forEach(button => button.addEventListener("click", () => {
+                const next = root.dataset.theme === "dark" ? "light" : "dark";
+                localStorage.setItem("arabclinic-theme", next); applyTheme(next);
+            }));
+            const toggleSidebar = open => {
+                body.classList.toggle("portal-sidebar-open", open);
+                document.querySelector("[data-sidebar-toggle]")?.setAttribute("aria-expanded", open ? "true" : "false");
+            };
+            document.querySelector("[data-sidebar-toggle]")?.addEventListener("click", () => toggleSidebar(!body.classList.contains("portal-sidebar-open")));
+            document.querySelector("[data-sidebar-close]")?.addEventListener("click", () => toggleSidebar(false));
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

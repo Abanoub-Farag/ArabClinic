@@ -2,6 +2,7 @@
 using System.Security.Claims;
 
 using ArabClinic.Application.Accounts;
+using ArabClinic.Application.ClinicSettings;
 using ArabClinic.Application.Specializations;
 using ArabClinic.Web.Models.Account;
 
@@ -13,7 +14,8 @@ namespace ArabClinic.Web.Controllers;
 public sealed class AccountController(
     IAccountService accountService,
     ISpecializationService specializationService,
-    IAccountMessageSender messageSender) : Controller
+    IAccountMessageSender messageSender,
+    IClinicSettingsService clinicSettingsService) : Controller
 {
     [AllowAnonymous]
     [HttpGet]
@@ -58,6 +60,13 @@ public sealed class AccountController(
             }
 
             return View(model);
+        }
+
+        var clinicSettings = await clinicSettingsService.GetAsync(cancellationToken);
+        if (!clinicSettings.RequireEmailConfirmation)
+        {
+            TempData["LoginMessage"] = "Your account was created. You can sign in now.";
+            return RedirectToAction(nameof(Login));
         }
 
         var confirmation = await accountService.CreateEmailConfirmationTokenAsync(model.Email);

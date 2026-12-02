@@ -172,6 +172,9 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("RequireEmailConfirmation")
+                        .HasColumnType("bit");
+
                     b.HasKey("ClinicSettingsId");
 
                     b.ToTable("ClinicSettings");

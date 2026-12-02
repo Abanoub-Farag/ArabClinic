@@ -2,23 +2,29 @@
 @{
     ViewData["Title"] = "Patients Directory";
     ViewData["BodyClass"] = "patients-page";
+    var assigned = ViewData["AssignedPatients"] as bool? ?? false;
+    var search = ViewData["Search"]?.ToString();
 }
 
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
         <div>
-            <h1 class="fw-bold mb-1">Patient Directory</h1>
-            <p class="text-muted mb-0">Total of @Model.Count registered patient record@(Model.Count == 1 ? "" : "s").</p>
+            <h1 class="fw-bold mb-1">@(assigned ? "Assigned Patients" : "Patient Directory")</h1>
+            <p class="text-muted mb-0">@(assigned ? "Patients connected to your active clinical appointments." : $"Total of {Model.Count} registered patient record{(Model.Count == 1 ? "" : "s")}.")</p>
         </div>
-        <div class="d-flex gap-2 mt-2 mt-sm-0">
+        @if (!assigned) { <div class="d-flex gap-2 mt-2 mt-sm-0">
             <a asp-action="Archived" class="btn btn-outline-secondary rounded-pill px-4">
                 <i class="bi bi-archive me-1"></i> Archived Patients
             </a>
             <a asp-action="Create" class="btn btn-primary rounded-pill px-4">
                 <i class="bi bi-person-plus me-1"></i> Register New Patient
             </a>
-        </div>
+        </div> }
     </div>
+
+    <form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4" role="search">
+        <div class="input-group"><span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search"></i></span><input name="search" value="@search" class="form-control border-start-0" placeholder="Search patients by name" aria-label="Search patients by name" /><button class="btn btn-primary px-4">Search</button>@if(!string.IsNullOrWhiteSpace(search)){<a asp-action="@(assigned ? "Assigned" : "Index")" class="btn btn-outline-secondary">Clear</a>}</div>
+    </form>
 
     @if (TempData["PatientMessage"] is string message)
     {
@@ -32,9 +38,9 @@
     {
         <div class="text-center py-5">
             <i class="bi bi-people fs-1 text-muted"></i>
-            <h4 class="mt-3">No patients yet</h4>
-            <p class="text-muted">Register a patient record to begin managing care.</p>
-            <a asp-action="Create" class="btn btn-primary rounded-pill px-4">Register First Patient</a>
+            <h4 class="mt-3">@(assigned ? "No assigned patients" : "No patients found")</h4>
+            <p class="text-muted">@(assigned ? "Patients appear here after they have an active appointment with you." : "Try another search or register a patient record to begin managing care.")</p>
+            @if (!assigned) { <a asp-action="Create" class="btn btn-primary rounded-pill px-4">Register First Patient</a> }
         </div>
     }
     else
@@ -80,8 +86,7 @@
                                 <td class="text-end pe-4">
                                     <div class="btn-group">
                                         <a asp-action="Details" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-secondary">View</a>
-                                        <a asp-action="Edit" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-primary">Edit</a>
-                                        <a asp-action="Delete" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-danger">Delete</a>
+                                        @if (!assigned) { <a asp-action="Edit" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-primary">Edit</a><a asp-action="Delete" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-danger">Archive</a> }
                                     </div>
                                 </td>
                             </tr>

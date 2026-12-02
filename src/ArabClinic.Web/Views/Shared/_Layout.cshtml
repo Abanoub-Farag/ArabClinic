@@ -6,6 +6,9 @@
     var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     string T(string english, string arabic) => isArabic ? arabic : english;
     var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    string NavActive(string controller, params string[] actions) => currentController == controller && (actions.Length == 0 || actions.Contains(currentAction)) ? "active" : string.Empty;
 }
 <!DOCTYPE html>
 <html lang="@(isArabic ? "ar" : "en")" dir="@(isArabic ? "rtl" : "ltr")">
@@ -59,30 +62,20 @@
                 </a>
                 <nav id="navmenu" class="navmenu">
                     <ul>
-                        <li><a asp-controller="Home" asp-action="Index">@T("Home", "الرئيسية")</a></li>
-                        <li><a asp-controller="Doctors" asp-action="Index">@T("Doctors", "الأطباء")</a></li>
-                        <li><a asp-controller="Departments" asp-action="Index">@T("Departments", "التخصصات")</a></li>
+                        <li><a asp-controller="Home" asp-action="Index" class="@NavActive("Home", "Index")">@T("Home", "الرئيسية")</a></li>
+                        <li><a asp-controller="Doctors" asp-action="Index" class="@NavActive("Doctors")">@T("Doctors", "الأطباء")</a></li>
+                        <li><a asp-controller="Departments" asp-action="Index" class="@NavActive("Departments")">@T("Departments", "التخصصات")</a></li>
+                        <li><a asp-controller="Home" asp-action="Services" class="@NavActive("Home", "Services")">@T("Services", "الخدمات")</a></li>
+                        <li><a asp-controller="Home" asp-action="About" class="@NavActive("Home", "About")">@T("About", "عن العيادة")</a></li>
+                        <li><a asp-controller="Home" asp-action="Contact" class="@NavActive("Home", "Contact")">@T("Contact", "تواصل معنا")</a></li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li><a asp-controller="Dashboard" asp-action="Index">@T("Dashboard", "لوحة التحكم")</a></li>
-                            <li><a asp-controller="Appointments" asp-action="Index">@T("Appointments", "المواعيد")</a></li>
-                            @if (User.IsInRole(ClinicRoles.Admin))
-                            {
-                                <li><a asp-controller="Patients" asp-action="Index">@T("Patients", "المرضى")</a></li>
-                                <li><a asp-controller="Invoices" asp-action="Index">@T("Billing", "الحسابات")</a></li>
-                                <li><a asp-controller="Specializations" asp-action="Index">@T("Manage specialties", "إدارة التخصصات")</a></li>
-                                <li><a asp-controller="ClinicSettings" asp-action="Index">@T("Clinic settings", "إعدادات العيادة")</a></li>
-                                <li><a asp-controller="Operations" asp-action="Contacts">@T("Contact inbox", "صندوق التواصل")</a></li>
-                                <li><a asp-controller="Operations" asp-action="Audit">@T("Audit log", "سجل التدقيق")</a></li>
-                                <li><a asp-controller="Operations" asp-action="Departments">@T("Departments", "الأقسام")</a></li>
-                            }
-                            <li><a asp-controller="Notifications" asp-action="Index">@T("Notifications", "الإشعارات")</a></li>
+                            <li class="d-xl-none"><a asp-controller="Dashboard" asp-action="Index">@T("Open workspace", "فتح مساحة العمل")</a></li>
                         }
                         else
                         {
-                            <li><a asp-controller="Home" asp-action="About">@T("About", "عن العيادة")</a></li>
-                            <li><a asp-controller="Account" asp-action="Login">@T("Sign in", "تسجيل الدخول")</a></li>
-                            <li><a asp-controller="Account" asp-action="Register">@T("Sign up", "إنشاء حساب")</a></li>
+                            <li class="d-xl-none"><a asp-controller="Account" asp-action="Login">@T("Sign in", "تسجيل الدخول")</a></li>
+                            <li class="d-xl-none"><a asp-controller="Account" asp-action="Register">@T("Register", "إنشاء حساب")</a></li>
                         }
                     </ul>
                     <button type="button" class="mobile-nav-toggle d-xl-none" aria-label="@T("Open navigation", "فتح قائمة التنقل")" aria-controls="navmenu" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i></button>
@@ -91,15 +84,12 @@
                 {
                     <div class="d-none d-lg-flex align-items-center gap-2">
                         <button type="button" class="btn btn-outline-primary rounded-circle theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")" title="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
-                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-flex align-items-center gap-2">
-                        <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-primary rounded-pill">@User.Identity.Name</a>
-                        <button class="btn btn-primary rounded-pill">@T("Sign out", "تسجيل الخروج")</button>
-                    </form>
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary rounded-pill px-4"><i class="bi bi-grid me-2"></i>@T("Open workspace", "فتح مساحة العمل")</a>
                     </div>
                 }
                 else
                 {
-                    <div class="d-none d-lg-flex gap-2"><button type="button" class="btn btn-outline-primary rounded-circle theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars" aria-hidden="true"></i></button><a asp-controller="Account" asp-action="Login" class="btn btn-primary rounded-pill px-4">@T("Sign in", "تسجيل الدخول")</a></div>
+                    <div class="d-none d-lg-flex gap-2"><button type="button" class="btn btn-outline-primary rounded-circle theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars" aria-hidden="true"></i></button><a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary rounded-pill px-3">@T("Sign in", "تسجيل الدخول")</a><a asp-controller="Account" asp-action="Register" class="btn btn-primary rounded-pill px-4">@T("Register", "إنشاء حساب")</a></div>
                 }
             </div>
         </div>
@@ -122,29 +112,19 @@
                 <div class="col-lg-2 col-6 footer-links">
                     <h4>Clinical Care</h4>
                     <ul class="list-unstyled">
-                        <li class="mb-2"><a asp-controller="@(User.Identity?.IsAuthenticated == true ? "Appointments" : "Doctors")" asp-action="Index" class="text-decoration-none">Appointments</a></li>
+                        <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none">Find a Doctor</a></li>
                         <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none text-muted">Our Doctors</a></li>
                         <li class="mb-2"><a asp-controller="Departments" asp-action="Index" class="text-decoration-none text-muted">Departments</a></li>
-                        <li class="mb-2"><a asp-controller="@(User.Identity?.IsAuthenticated == true ? "Dashboard" : "Account")" asp-action="@(User.Identity?.IsAuthenticated == true ? "Index" : "Login")" class="text-decoration-none">Patient Portal</a></li>
+                        <li class="mb-2"><a asp-controller="Account" asp-action="Login" class="text-decoration-none">Patient Portal</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-2 col-6 footer-links">
-                    <h4>Operations</h4>
+                    <h4>ArabClinic</h4>
                     <ul class="list-unstyled">
-                        @if (User.IsInRole(ClinicRoles.Admin))
-                        {
-                            <li class="mb-2"><a asp-controller="Invoices" asp-action="Index" class="text-decoration-none">Invoices & Billing</a></li>
-                        }
-                        else if (User.IsInRole(ClinicRoles.Patient))
-                        {
-                            <li class="mb-2"><a asp-controller="Invoices" asp-action="My" class="text-decoration-none">My invoices</a></li>
-                        }
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="mb-2"><a asp-controller="Notifications" asp-action="Index" class="text-decoration-none">Notifications</a></li>
-                        }
                         <li class="mb-2"><a asp-controller="Home" asp-action="Services" class="text-decoration-none text-muted">Services</a></li>
                         <li class="mb-2"><a asp-controller="Home" asp-action="About" class="text-decoration-none text-muted">About Us</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="Contact" class="text-decoration-none text-muted">Contact Us</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="Privacy" class="text-decoration-none text-muted">Privacy</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-4 col-md-12 footer-contact">

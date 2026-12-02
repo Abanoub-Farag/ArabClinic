@@ -32,7 +32,8 @@ builder.Services
         options.Password.RequireUppercase = true;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.User.RequireUniqueEmail = true;
-        options.SignIn.RequireConfirmedEmail = true;
+        // Email confirmation is enforced dynamically from Clinic Settings.
+        options.SignIn.RequireConfirmedEmail = false;
     })
     .AddEntityFrameworkStores<ArabClinicDbContext>()
     .AddDefaultTokenProviders();

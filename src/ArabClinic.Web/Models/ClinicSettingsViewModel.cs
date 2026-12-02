@@ -9,4 +9,6 @@ public sealed class ClinicSettingsViewModel
     [Required, StringLength(50)] public string Phone { get; set; } = string.Empty;
     [Required, StringLength(500)] public string Address { get; set; } = string.Empty;
     [Required, StringLength(200)] public string OpeningHours { get; set; } = string.Empty;
+    [Display(Name = "Require email confirmation for new accounts")]
+    public bool RequireEmailConfirmation { get; set; }
 }

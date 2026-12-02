@@ -1,3 +1,16 @@
 @{
-    Layout = "_Layout";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var publicAccountActions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Login", "Register", "ForgotPassword", "ResetPassword", "ConfirmEmail",
+        "AccessDenied", "RegisterConfirmation", "ResetPasswordConfirmation",
+        "ForgotPasswordConfirmation", "ConfirmEmailSuccess", "ConfirmEmailFailure"
+    };
+    var isPublicRoute = controller is "Home" or "Departments" ||
+        (controller == "Doctors" && action is "Index" or "Details") ||
+        (controller == "Account" && publicAccountActions.Contains(action));
+    Layout = User.Identity?.IsAuthenticated == true && !isPublicRoute
+        ? "_PortalLayout"
+        : "_Layout";
 }

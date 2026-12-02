@@ -200,17 +200,16 @@ The web application is then available at `http://localhost:8080`.
 
 ### External delivery, payments, and document configuration
 
-Password recovery and email confirmation use SMTP when the following settings
-are provided through user secrets or environment variables. When SMTP is not
-configured, development builds log the generated message instead of sending it.
+Password recovery, email confirmation, and background email notifications use
+Brevo's transactional email API. Create a Brevo API key and verify the sender
+address or its domain in Brevo before configuring the application. Keep the API
+key in user secrets locally and in the hosting provider's secret store in
+production.
 
 ```text
 Email__From
-Email__Smtp__Host
-Email__Smtp__Port
-Email__Smtp__EnableSsl
-Email__Smtp__Username
-Email__Smtp__Password
+Email__FromName
+Email__Brevo__ApiKey
 Notifications__Sms__Endpoint
 Notifications__Sms__Token
 Payments__Endpoint
@@ -218,6 +217,18 @@ Payments__ApiKey
 Payments__WebhookSecret
 Payments__Currency
 ```
+
+Local configuration example:
+
+```bash
+dotnet user-secrets set "Email:From" "verified-sender@example.com" --project src/ArabClinic.Web
+dotnet user-secrets set "Email:FromName" "ArabClinic" --project src/ArabClinic.Web
+dotnet user-secrets set "Email:Brevo:ApiKey" "<your Brevo API key>" --project src/ArabClinic.Web
+```
+
+The sender email must exactly match a sender verified in Brevo, or belong to a
+domain authenticated in the Brevo account. Never place the API key in
+`appsettings.json`, `.env.example`, source control, or client-side code.
 
 The generic SMS and payment adapters send JSON over HTTPS with bearer
 authentication. Configure provider-side field mapping or replace the adapter
@@ -242,7 +253,8 @@ The hosting environment must provide:
   the host configuration after the account has been created.
 - Persistent ASP.NET Core Data Protection keys when running more than one
   instance, so authentication cookies survive restarts and load balancing.
-- `Email__*`, `Notifications__Sms__*`, and `Payments__*` secrets when the
+- `Email__From`, `Email__FromName`, `Email__Brevo__ApiKey`,
+  `Notifications__Sms__*`, and `Payments__*` secrets when the
   corresponding external channels are enabled.
 
 The application applies EF Core migrations and seeds reference data during

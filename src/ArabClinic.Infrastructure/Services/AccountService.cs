@@ -17,12 +17,16 @@ public sealed class AccountService(
     public async Task<AccountResult> RegisterAsync(RegisterAccountRequest request)
     {
         var email = request.Email.Trim();
+        var requireEmailConfirmation = await dbContext.ClinicSettings.AsNoTracking()
+            .Select(item => item.RequireEmailConfirmation)
+            .SingleOrDefaultAsync();
         var user = new ApplicationUser
         {
             FullName = request.FullName.Trim(),
             Email = email,
             UserName = email,
-            PhoneNumber = request.PhoneNumber?.Trim()
+            PhoneNumber = request.PhoneNumber?.Trim(),
+            EmailConfirmed = !requireEmailConfirmation
         };
         var result = await userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
@@ -63,6 +67,19 @@ public sealed class AccountService(
             request.Email.Trim(), request.Password, request.RememberMe, lockoutOnFailure: true);
         if (result.Succeeded)
         {
+            var requireEmailConfirmation = await dbContext.ClinicSettings.AsNoTracking()
+                .Select(item => item.RequireEmailConfirmation)
+                .SingleOrDefaultAsync();
+            if (requireEmailConfirmation)
+            {
+                var user = await userManager.FindByEmailAsync(request.Email.Trim());
+                if (user is not null && !user.EmailConfirmed)
+                {
+                    await signInManager.SignOutAsync();
+                    return new AccountResult(false,
+                        ["Confirm your email address before signing in. You can resend the confirmation from this page."]);
+                }
+            }
             return new AccountResult(true, []);
         }
         return result.IsLockedOut
@@ -274,7 +291,10 @@ public sealed class AccountService(
         user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
         if (emailChanged)
         {
-            user.EmailConfirmed = false;
+            var requireEmailConfirmation = await dbContext.ClinicSettings.AsNoTracking()
+                .Select(item => item.RequireEmailConfirmation)
+                .SingleOrDefaultAsync();
+            user.EmailConfirmed = !requireEmailConfirmation;
         }
 
         var result = await userManager.UpdateAsync(user);
@@ -323,7 +343,11 @@ public sealed class AccountService(
     public async Task<string?> CreatePasswordResetTokenAsync(string email)
     {
         var user = await userManager.FindByEmailAsync(email.Trim());
-        return user is null || !user.EmailConfirmed
+        if (user is null) return null;
+        var requireEmailConfirmation = await dbContext.ClinicSettings.AsNoTracking()
+            .Select(item => item.RequireEmailConfirmation)
+            .SingleOrDefaultAsync();
+        return requireEmailConfirmation && !user.EmailConfirmed
             ? null
             : await userManager.GeneratePasswordResetTokenAsync(user);
     }
