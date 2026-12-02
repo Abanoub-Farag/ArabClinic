@@ -1,0 +1,6 @@
+@model string
+@{ ViewData["Title"] = "Confirm your email"; }
+<div class="container py-5" style="max-width:680px">
+@if (TempData["EmailDeliveryError"] is string error) { <div class="alert alert-warning"><h1 class="h4">Account created</h1><p class="mb-0">@error</p></div> }
+else { <div class="alert alert-info"><h1 class="h4">Check your email</h1><p class="mb-0">Your account was created. Confirm <strong>@Model</strong> before signing in.</p></div> }
+</div>

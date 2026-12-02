@@ -3,25 +3,27 @@
     ViewData["Title"] = "Billing & Invoices";
     ViewData["BodyClass"] = "billing-page";
     var currentStatus = ViewData["CurrentStatus"] as string ?? "All";
+    var isPatientList = ViewData["PatientInvoiceList"] as bool? == true;
+    var listAction = isPatientList ? "My" : "Index";
 }
 
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
         <div>
-            <h1 class="fw-bold mb-1">Clinic Invoices & Billing</h1>
-            <p class="text-muted mb-0">Manage consultation fees, track pending balances, and record payments.</p>
+            <h1 class="fw-bold mb-1">@(isPatientList ? "My invoices" : "Clinic Invoices & Billing")</h1>
+            <p class="text-muted mb-0">@(isPatientList ? "Review charges, payments, and remaining clinic balances." : "Manage consultation fees, track pending balances, and record payments.")</p>
         </div>
     </div>
 
     <!-- Filter Buttons -->
     <div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
-        <a asp-action="Index" class="btn btn-sm rounded-pill @(currentStatus == "All" ? "btn-primary" : "btn-outline-secondary")">
+        <a asp-action="@listAction" class="btn btn-sm rounded-pill @(currentStatus == "All" ? "btn-primary" : "btn-outline-secondary")">
             All Invoices (@Model.Count)
         </a>
-        <a asp-action="Index" asp-route-status="Unpaid" class="btn btn-sm rounded-pill @(currentStatus == "Unpaid" ? "btn-primary" : "btn-outline-secondary")">
+        <a asp-action="@listAction" asp-route-status="Unpaid" class="btn btn-sm rounded-pill @(currentStatus == "Unpaid" ? "btn-primary" : "btn-outline-secondary")">
             <i class="bi bi-exclamation-circle me-1"></i> Unpaid
         </a>
-        <a asp-action="Index" asp-route-status="Paid" class="btn btn-sm rounded-pill @(currentStatus == "Paid" ? "btn-primary" : "btn-outline-secondary")">
+        <a asp-action="@listAction" asp-route-status="Paid" class="btn btn-sm rounded-pill @(currentStatus == "Paid" ? "btn-primary" : "btn-outline-secondary")">
             <i class="bi bi-check-circle me-1"></i> Paid
         </a>
     </div>
@@ -66,9 +68,8 @@
                             <tr>
                                 <td class="ps-4 fw-bold">#@inv.InvoiceId</td>
                                 <td>
-                                    <a asp-controller="Patients" asp-action="Details" asp-route-id="@inv.PatientId" class="text-dark fw-bold text-decoration-none">
-                                        @inv.PatientName
-                                    </a>
+                                    @if (User.IsInRole("Admin")) { <a asp-controller="Patients" asp-action="Details" asp-route-id="@inv.PatientId" class="text-dark fw-bold text-decoration-none">@inv.PatientName</a> }
+                                    else { <span class="fw-bold">@inv.PatientName</span> }
                                 </td>
                                 <td>@inv.DoctorName</td>
                                 <td>@inv.IssuedAt.ToString("MMM dd, yyyy")</td>
@@ -82,7 +83,7 @@
                                 </td>
                                 <td class="text-end pe-4">
                                     <a asp-action="Details" asp-route-id="@inv.InvoiceId" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                                        View & Pay
+                                        @(User.IsInRole("Admin") ? "View & Record Payment" : "View invoice")
                                     </a>
                                 </td>
                             </tr>

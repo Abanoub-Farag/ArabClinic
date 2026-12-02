@@ -54,7 +54,6 @@ public sealed class AccountService(
             throw;
         }
 
-        await signInManager.SignInAsync(user, isPersistent: false);
         return new AccountResult(true, []);
     }
 
@@ -68,7 +67,9 @@ public sealed class AccountService(
         }
         return result.IsLockedOut
             ? new AccountResult(false, ["Your account is locked. Please try again later."], true)
-            : new AccountResult(false, ["Invalid email or password."]);
+            : result.IsNotAllowed
+                ? new AccountResult(false, ["Confirm your email address before signing in. You can resend the confirmation from this page."])
+                : new AccountResult(false, ["Invalid email or password."]);
     }
 
     public async Task LogoutAsync() => await signInManager.SignOutAsync();
@@ -116,11 +117,14 @@ public sealed class AccountService(
                     doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
                         .Select(item => new DoctorScheduleProfile(item.DayOfWeek, item.StartTime, item.EndTime)).ToArray(),
                     doctor.DaysOff.OrderBy(item => item.StartDateTime)
-                        .Select(item => new DoctorDayOffProfile(item.StartDateTime, item.EndDateTime, item.Reason)).ToArray());
+                        .Select(item => new DoctorDayOffProfile(
+                            ClinicTime.StoredUtcToCairoLocal(item.StartDateTime),
+                            ClinicTime.StoredUtcToCairoLocal(item.EndDateTime),
+                            item.Reason)).ToArray());
             }
         }
 
-        return new AccountProfile(profileFullName, user.Email ?? string.Empty, user.PhoneNumber,
+        return new AccountProfile(profileFullName, user.Email ?? string.Empty, user.PhoneNumber, user.EmailConfirmed,
             roles.ToArray(), patientProfile, doctorProfile);
     }
 
@@ -235,8 +239,14 @@ public sealed class AccountService(
                 return new AccountResult(false, ["Each day off must have a valid date range and a reason of 500 characters or fewer."]);
             }
 
-            doctor!.SpecializationId = doctorRequest.SpecializationId;
-            doctor.ConsultationFee = doctorRequest.ConsultationFee;
+            if (doctor!.SpecializationId != doctorRequest.SpecializationId || doctor.ConsultationFee != doctorRequest.ConsultationFee)
+            {
+                var pending = await dbContext.DoctorProfileChangeRequests.FirstOrDefaultAsync(item => item.DoctorId == doctor.DoctorId && item.Status == "Pending");
+                if (pending is null) { pending = new Domain.Common.DoctorProfileChangeRequest { DoctorId = doctor.DoctorId }; dbContext.DoctorProfileChangeRequests.Add(pending); }
+                pending.RequestedSpecializationId = doctorRequest.SpecializationId;
+                pending.RequestedConsultationFee = doctorRequest.ConsultationFee;
+                pending.RequestedAt = DateTime.UtcNow;
+            }
             doctor.Location = doctorRequest.Location.Trim();
             doctor.SlotDurationMinutes = doctorRequest.SlotDurationMinutes;
             dbContext.DoctorSchedules.RemoveRange(doctor.Schedules);
@@ -251,8 +261,8 @@ public sealed class AccountService(
             doctor.DaysOff = doctorRequest.DaysOff.Select(item => new DoctorDayOff
             {
                 DoctorId = doctor.DoctorId,
-                StartDateTime = item.StartDateTime,
-                EndDateTime = item.EndDateTime,
+                StartDateTime = ClinicTime.CairoLocalToUtc(item.StartDateTime),
+                EndDateTime = ClinicTime.CairoLocalToUtc(item.EndDateTime),
                 Reason = item.Reason?.Trim()
             }).ToList();
         }
@@ -293,5 +303,65 @@ public sealed class AccountService(
 
         await signInManager.RefreshSignInAsync(user);
         return new AccountResult(true, []);
+    }
+
+    public async Task<(string UserId, string Token)?> CreateEmailConfirmationTokenAsync(string email)
+    {
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed) return null;
+        return (user.Id, await userManager.GenerateEmailConfirmationTokenAsync(user));
+    }
+
+    public async Task<AccountResult> ConfirmEmailAsync(string userId, string token)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null) return new AccountResult(false, ["Account not found."]);
+        var result = await userManager.ConfirmEmailAsync(user, token);
+        return new AccountResult(result.Succeeded, result.Errors.Select(item => item.Description).ToArray());
+    }
+
+    public async Task<string?> CreatePasswordResetTokenAsync(string email)
+    {
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        return user is null || !user.EmailConfirmed
+            ? null
+            : await userManager.GeneratePasswordResetTokenAsync(user);
+    }
+
+    public async Task<AccountResult> ResetPasswordAsync(string email, string token, string newPassword)
+    {
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null) return new AccountResult(false, ["Invalid password-reset request."]);
+        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        return new AccountResult(result.Succeeded, result.Errors.Select(item => item.Description).ToArray());
+    }
+
+    public async Task<AccountResult> AdminResetPasswordAsync(string userId, string newPassword)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null) return new AccountResult(false, ["Account not found."]);
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (result.Succeeded)
+        {
+            // Invalidate every existing cookie/session after an administrative reset.
+            result = await userManager.UpdateSecurityStampAsync(user);
+        }
+
+        return new AccountResult(result.Succeeded, result.Errors.Select(item => item.Description).ToArray());
+    }
+
+    public async Task<AccountResult> SetAccountEnabledAsync(string userId, bool enabled)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null) return new AccountResult(false, ["Account not found."]);
+        var result = await userManager.SetLockoutEndDateAsync(user,
+            enabled ? null : DateTimeOffset.MaxValue);
+        if (result.Succeeded && !enabled)
+        {
+            result = await userManager.UpdateSecurityStampAsync(user);
+        }
+        return new AccountResult(result.Succeeded, result.Errors.Select(item => item.Description).ToArray());
     }
 }

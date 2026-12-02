@@ -90,12 +90,87 @@ public sealed class MedicalRecordsController(
         return View(record);
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.ClinicalStaff)]
+    [RequestSizeLimit(10_485_760)]
+    public async Task<IActionResult> UploadDocument(int id, IFormFile file, CancellationToken cancellationToken)
+    {
+        var record = await medicalRecordService.GetByIdAsync(id, cancellationToken);
+        if (record is null) return NotFound();
+        var appointment = await appointmentService.GetByIdAsync(record.AppointmentId, cancellationToken);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (User.IsInRole(ClinicRoles.Doctor) && appointment?.DoctorId != userId) return Forbid();
+        if (file is null || file.Length == 0 || file.Length > 10_485_760)
+        {
+            TempData["RecordError"] = "Choose a document smaller than 10 MB.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        await using var stream = file.OpenReadStream();
+        var result = await medicalRecordService.AddDocumentAsync(
+            id, file.FileName, file.ContentType, stream, cancellationToken);
+        TempData[result.Success ? "RecordSuccess" : "RecordError"] =
+            result.Success ? "Document uploaded." : result.ErrorMessage;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> DownloadDocument(int recordId, int documentId, CancellationToken cancellationToken)
+    {
+        var record = await medicalRecordService.GetByIdAsync(recordId, cancellationToken);
+        if (record is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var appointment = await appointmentService.GetByIdAsync(record.AppointmentId, cancellationToken);
+        var allowed = User.IsInRole(ClinicRoles.Admin)
+            || (User.IsInRole(ClinicRoles.Patient) && record.PatientId.ToString() == userId)
+            || (User.IsInRole(ClinicRoles.Doctor) && appointment?.DoctorId == userId);
+        if (!allowed) return Forbid();
+        var document = record.Documents.FirstOrDefault(item => item.DocumentId == documentId);
+        if (document is null) return NotFound();
+        var stream = await medicalRecordService.OpenDocumentAsync(document.StorageKey, cancellationToken);
+        return stream is null ? NotFound() : File(stream, document.ContentType, document.FileName);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.ClinicalStaff)]
+    public async Task<IActionResult> DeleteDocument(int recordId, int documentId, CancellationToken cancellationToken)
+    {
+        var record = await medicalRecordService.GetByIdAsync(recordId, cancellationToken);
+        if (record is null) return NotFound();
+        var appointment = await appointmentService.GetByIdAsync(record.AppointmentId, cancellationToken);
+        if (User.IsInRole(ClinicRoles.Doctor) && appointment?.DoctorId != User.FindFirstValue(ClaimTypes.NameIdentifier)) return Forbid();
+        TempData[await medicalRecordService.DeleteDocumentAsync(recordId, documentId, cancellationToken) ? "RecordSuccess" : "RecordError"] = "Document removal completed.";
+        return RedirectToAction(nameof(Details), new { id = recordId });
+    }
+
+    public async Task<IActionResult> PrintPrescription(int id, CancellationToken cancellationToken)
+    {
+        var record = await medicalRecordService.GetByIdAsync(id, cancellationToken);
+        if (record is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var appointment = await appointmentService.GetByIdAsync(record.AppointmentId, cancellationToken);
+        var allowed = User.IsInRole(ClinicRoles.Admin)
+            || (User.IsInRole(ClinicRoles.Patient) && record.PatientId.ToString() == userId)
+            || (User.IsInRole(ClinicRoles.Doctor) && appointment?.DoctorId == userId);
+        return allowed ? View(record) : Forbid();
+    }
+
     public async Task<IActionResult> ByAppointment(int appointmentId, CancellationToken cancellationToken)
     {
+        var appointment = await appointmentService.GetByIdAsync(appointmentId, cancellationToken);
+        if (appointment is null) return NotFound();
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var allowed = User.IsInRole(ClinicRoles.Admin)
+            || (User.IsInRole(ClinicRoles.Patient) && appointment.PatientId.ToString() == userId)
+            || (User.IsInRole(ClinicRoles.Doctor) && appointment.DoctorId == userId);
+        if (!allowed) return Forbid();
+
         var record = await medicalRecordService.GetByAppointmentIdAsync(appointmentId, cancellationToken);
         if (record == null)
         {
-            return RedirectToAction(nameof(Create), new { appointmentId });
+            return User.IsInRole(ClinicRoles.ClinicalStaff)
+                ? RedirectToAction(nameof(Create), new { appointmentId })
+                : NotFound();
         }
 
         return View(nameof(Details), record);
@@ -130,25 +205,11 @@ public sealed class MedicalRecordsController(
             return View(model);
         }
 
-        var items = new List<CreatePrescriptionItemRequest>();
-        if (!string.IsNullOrWhiteSpace(model.MedicationName1))
-        {
-            items.Add(new CreatePrescriptionItemRequest(
-                model.MedicationName1,
-                model.Dosage1 ?? "1 tablet",
-                model.Frequency1 ?? "Daily",
-                model.Duration1 ?? "30 days"
-            ));
-        }
-        if (!string.IsNullOrWhiteSpace(model.MedicationName2))
-        {
-            items.Add(new CreatePrescriptionItemRequest(
-                model.MedicationName2,
-                model.Dosage2 ?? "1 tablet",
-                model.Frequency2 ?? "Daily",
-                model.Duration2 ?? "30 days"
-            ));
-        }
+        var items = model.PrescriptionItems
+            .Where(item => !string.IsNullOrWhiteSpace(item.MedicationName))
+            .Select(item => new CreatePrescriptionItemRequest(
+                item.MedicationName!, item.Dosage ?? "1 tablet", item.Frequency ?? "Daily", item.Duration ?? "30 days"))
+            .ToList();
 
         var request = new CreateMedicalRecordRequest(
             model.AppointmentId,

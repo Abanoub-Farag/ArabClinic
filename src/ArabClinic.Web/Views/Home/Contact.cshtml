@@ -1,6 +1,10 @@
+@model ContactViewModel
+@using ArabClinic.Application.ClinicSettings
+@inject IClinicSettingsService ClinicSettingsService
 @{
     ViewData["Title"] = "Contact Us";
     ViewData["BodyClass"] = "contact-page";
+    var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
 }
 
 <div class="container py-4">
@@ -17,61 +21,48 @@
                     <div class="bg-primary text-white p-3 rounded-circle me-3"><i class="bi bi-geo-alt fs-4"></i></div>
                     <div>
                         <h5 class="fw-bold mb-0">Our Location</h5>
-                        <small class="text-muted">Tahrir Square, Downtown Cairo, Egypt</small>
+                        <small class="text-muted">@clinicSettings.Address</small>
                     </div>
                 </div>
                 <div class="d-flex align-items-center mb-3">
                     <div class="bg-primary text-white p-3 rounded-circle me-3"><i class="bi bi-telephone fs-4"></i></div>
                     <div>
                         <h5 class="fw-bold mb-0">Phone & Hotline</h5>
-                        <small class="text-muted">+20 100 000 0000 / 123 (Emergency)</small>
+                        <small class="text-muted">@clinicSettings.Phone</small>
                     </div>
                 </div>
                 <div class="d-flex align-items-center">
                     <div class="bg-primary text-white p-3 rounded-circle me-3"><i class="bi bi-envelope fs-4"></i></div>
                     <div>
                         <h5 class="fw-bold mb-0">Email Inquiries</h5>
-                        <small class="text-muted">care@arabclinic.com</small>
+                        <small class="text-muted">@clinicSettings.ContactEmail</small>
                     </div>
                 </div>
             </div>
 
             <div class="card border-0 bg-primary text-white shadow-sm rounded-4 p-4">
                 <h5 class="fw-bold"><i class="bi bi-clock me-2"></i> Working Hours</h5>
-                <ul class="list-unstyled mt-3 mb-0 small">
-                    <li class="d-flex justify-content-between py-1 border-bottom border-light border-opacity-25"><span>Monday – Thursday:</span> <strong>8:00 AM – 10:00 PM</strong></li>
-                    <li class="d-flex justify-content-between py-1 border-bottom border-light border-opacity-25"><span>Friday:</span> <strong>9:00 AM – 8:00 PM</strong></li>
-                    <li class="d-flex justify-content-between py-1 border-bottom border-light border-opacity-25"><span>Saturday – Sunday:</span> <strong>8:00 AM – 10:00 PM</strong></li>
-                    <li class="d-flex justify-content-between pt-2"><span>Emergency Desk:</span> <strong class="badge bg-danger">24/7 Always Open</strong></li>
-                </ul>
+                <p class="mt-3 mb-0">@clinicSettings.OpeningHours</p>
             </div>
         </div>
 
         <div class="col-lg-8" data-aos="fade-left">
-            <div class="card border-0 shadow-sm rounded-4 p-4">
-                <h4 class="fw-bold mb-4">Send Us a Direct Message</h4>
-                <form onsubmit="event.preventDefault(); alert('Thank you! Your message has been received and our care coordinator will reach out shortly.'); this.reset();">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Your Name</label>
-                            <input type="text" class="form-control" placeholder="Full name" required />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Your Email</label>
-                            <input type="email" class="form-control" placeholder="email@example.com" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">Subject</label>
-                            <input type="text" class="form-control" placeholder="Inquiry topic" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">Message</label>
-                            <textarea class="form-control" rows="5" placeholder="How can our clinical team help you today?" required></textarea>
-                        </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-primary btn-lg rounded-pill px-5">Send Message</button>
-                        </div>
-                    </div>
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 h-100 contact-action-card">
+                <span class="icon-orb mb-4"><i class="bi bi-headset"></i></span>
+                <h2 class="fw-bold">Talk to the right clinic team</h2>
+                <p class="text-muted lead">For appointment changes, billing questions, or general assistance, contact us directly. We only confirm a request after a team member receives it.</p>
+                <div class="d-flex flex-wrap gap-3 mt-3">
+                    <a href="mailto:@clinicSettings.ContactEmail" class="btn btn-primary btn-lg rounded-pill px-4"><i class="bi bi-envelope me-2"></i>Email the clinic</a>
+                    <a href="tel:@clinicSettings.Phone" class="btn btn-outline-primary btn-lg rounded-pill px-4"><i class="bi bi-telephone me-2"></i>Call reception</a>
+                </div>
+                @if (TempData["ContactSuccess"] is string success) { <div class="alert alert-success mt-4">@success</div> }
+                <form asp-action="Contact" method="post" class="row g-3 mt-3">
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    <div class="col-md-6"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control"><span asp-validation-for="Name" class="text-danger"></span></div>
+                    <div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control"><span asp-validation-for="Email" class="text-danger"></span></div>
+                    <div class="col-12"><label asp-for="Subject" class="form-label"></label><input asp-for="Subject" class="form-control"><span asp-validation-for="Subject" class="text-danger"></span></div>
+                    <div class="col-12"><label asp-for="Message" class="form-label"></label><textarea asp-for="Message" rows="5" class="form-control"></textarea><span asp-validation-for="Message" class="text-danger"></span></div>
+                    <div class="col-12"><button class="btn btn-primary rounded-pill px-4">Send message</button></div>
                 </form>
             </div>
         </div>

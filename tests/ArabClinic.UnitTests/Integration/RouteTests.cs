@@ -70,6 +70,7 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
     [InlineData("/Home/Services")]
     [InlineData("/Home/Contact")]
     [InlineData("/health")]
+    [InlineData("/health/live")]
     public async Task ExistingRoutesReturnSuccess(string route)
     {
         using var response = await _client.GetAsync(route);
@@ -77,6 +78,28 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
         Assert.True(
             response.IsSuccessStatusCode,
             await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ArabicCultureRendersRtlDocumentAndLocalizationBundle()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/"); request.Headers.AcceptLanguage.ParseAdd("ar-EG"); using var response = await _client.SendAsync(request); var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("lang=\"ar\"", html, StringComparison.Ordinal); Assert.Contains("dir=\"rtl\"", html, StringComparison.Ordinal); Assert.Contains("ar-localization.js", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CalendarRequiresAuthentication()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }); using var response = await client.GetAsync("/Appointments/Calendar"); Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/Analytics/ExportAppointments")]
+    [InlineData("/Analytics/ExportRevenue")]
+    [InlineData("/Analytics/Pdf")]
+    public async Task AnalyticsDownloadsRequireAdmin(string route)
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }); using var response = await client.GetAsync(route); Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
     }
 }
 

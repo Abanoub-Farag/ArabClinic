@@ -12,6 +12,7 @@ namespace ArabClinic.Infrastructure.Services;
 
 public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppointmentService
 {
+    private static readonly int[] AllowedDurations = [15, 20, 30, 45, 60];
     public async Task<IReadOnlyList<AppointmentDto>> GetAllAsync(
         string? status = null,
         string? doctorId = null,
@@ -161,8 +162,7 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
             return (false, "Selected doctor was not found.", 0);
         }
 
-        var allowedDurations = new[] { 15, 20, 30, 45, 60 };
-        var duration = allowedDurations.Contains(doctor.SlotDurationMinutes) ? doctor.SlotDurationMinutes : 30;
+        var duration = AllowedDurations.Contains(doctor.SlotDurationMinutes) ? doctor.SlotDurationMinutes : 30;
         var end = start.AddMinutes(duration);
         var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
         var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
@@ -178,8 +178,11 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
 
         if (doctor.Schedules.Count > 0)
         {
-            var schedule = doctor.Schedules.FirstOrDefault(item => item.DayOfWeek == localStart.DayOfWeek);
-            if (schedule is null || localStart.TimeOfDay < schedule.StartTime || localEnd.TimeOfDay > schedule.EndTime)
+            var isWithinWorkingHours = doctor.Schedules.Any(item =>
+                item.DayOfWeek == localStart.DayOfWeek &&
+                localStart.TimeOfDay >= item.StartTime &&
+                localEnd.TimeOfDay <= item.EndTime);
+            if (!isWithinWorkingHours)
                 return (false, "The selected time is outside the doctor's working hours.", 0);
         }
 
@@ -187,7 +190,7 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
         var hasOverlap = await dbContext.Appointments
             .AnyAsync(a =>
                 a.DoctorId == request.DoctorId &&
-                a.Status != "Cancelled" &&
+                a.Status != "Cancelled" && a.Status != "Rejected" &&
                 start < a.EndDateTime &&
                 end > a.StartDateTime,
                 cancellationToken);
@@ -240,7 +243,9 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
         {
             OldStatus = null,
             NewStatus = "Scheduled",
-            ChangedByUserId = request.DoctorId,
+            ChangedByUserId = string.IsNullOrWhiteSpace(request.ChangedByUserId)
+                ? request.DoctorId
+                : request.ChangedByUserId,
             ChangedAt = DateTime.UtcNow
         });
 
@@ -262,6 +267,13 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
             CreatedAt = DateTime.UtcNow
         }, cancellationToken);
 
+        await dbContext.Notifications.AddAsync(new Notification
+        {
+            UserId = doctor.DoctorId,
+            Message = $"A new appointment has been scheduled for {localStart:MMM dd, yyyy hh:mm tt}.",
+            CreatedAt = DateTime.UtcNow
+        }, cancellationToken);
+
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -278,6 +290,7 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
     {
         var app = await dbContext.Appointments
             .Include(a => a.StatusHistories)
+            .Include(a => a.Invoice)
             .FirstOrDefaultAsync(a => a.AppointmentId == appointmentId, cancellationToken);
 
         if (app == null)
@@ -288,7 +301,7 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
         var allowed = app.Status switch
         {
             "Pending" => new[] { "Confirmed", "Rejected", "Cancelled" },
-            "Scheduled" => new[] { "Confirmed", "Completed", "Cancelled" },
+            "Scheduled" => new[] { "Confirmed", "Completed", "Rejected", "Cancelled" },
             "Confirmed" => new[] { "Completed", "Cancelled" },
             _ => Array.Empty<string>()
         };
@@ -297,6 +310,8 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
 
         var old = app.Status;
         app.Status = newStatus;
+        if (newStatus is "Cancelled" or "Rejected" && app.Invoice is not null && app.Invoice.Status != "Paid")
+            app.Invoice.Status = "Cancelled";
 
         app.StatusHistories.Add(new AppointmentStatusHistory
         {
@@ -306,8 +321,80 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
             ChangedAt = DateTime.UtcNow
         });
 
+        dbContext.Notifications.Add(new Notification
+        {
+            UserId = app.PatientId.ToString(),
+            Message = $"Appointment #{app.AppointmentId} status changed from {old} to {newStatus}.",
+            CreatedAt = DateTime.UtcNow
+        });
+
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> RescheduleAsync(
+        RescheduleAppointmentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var appointment = await dbContext.Appointments
+            .Include(item => item.Doctor).ThenInclude(item => item!.Schedules)
+            .Include(item => item.Doctor).ThenInclude(item => item!.DaysOff)
+            .Include(item => item.StatusHistories)
+            .FirstOrDefaultAsync(item => item.AppointmentId == request.AppointmentId, cancellationToken);
+        if (appointment is null) return (false, "Appointment not found.");
+        if (appointment.Status is "Cancelled" or "Completed" or "Rejected")
+            return (false, "This appointment can no longer be rescheduled.");
+
+        var start = request.StartDateTime.Kind == DateTimeKind.Utc
+            ? request.StartDateTime
+            : request.StartDateTime.ToUniversalTime();
+        if (start <= DateTime.UtcNow) return (false, "Appointments must be scheduled in the future.");
+        var doctor = appointment.Doctor;
+        if (doctor is null || !doctor.IsApproved) return (false, "The selected doctor is unavailable.");
+        var duration = AllowedDurations.Contains(doctor.SlotDurationMinutes)
+            ? doctor.SlotDurationMinutes : 30;
+        var end = start.AddMinutes(duration);
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
+        var localEnd = TimeZoneInfo.ConvertTimeFromUtc(end, cairo);
+        if (doctor.DaysOff.Any(item => start < item.EndDateTime && end > item.StartDateTime))
+            return (false, "The doctor is unavailable during that time.");
+        if (doctor.Schedules.Count > 0 && !doctor.Schedules.Any(item =>
+                item.DayOfWeek == localStart.DayOfWeek &&
+                localStart.TimeOfDay >= item.StartTime &&
+                localEnd.TimeOfDay <= item.EndTime))
+            return (false, "The selected time is outside the doctor's working hours.");
+        if (await dbContext.Appointments.AnyAsync(item =>
+                item.AppointmentId != appointment.AppointmentId &&
+                item.DoctorId == appointment.DoctorId &&
+                item.Status != "Cancelled" && item.Status != "Rejected" &&
+                start < item.EndDateTime && end > item.StartDateTime, cancellationToken))
+            return (false, "That time was just booked. Choose another available slot.");
+
+        var oldStart = appointment.StartDateTime;
+        appointment.StartDateTime = start;
+        appointment.EndDateTime = end;
+        appointment.StatusHistories.Add(new AppointmentStatusHistory
+        {
+            OldStatus = appointment.Status,
+            NewStatus = appointment.Status,
+            ChangedByUserId = request.ChangedByUserId,
+            ChangedAt = DateTime.UtcNow
+        });
+        dbContext.Notifications.Add(new Notification
+        {
+            UserId = appointment.PatientId.ToString(),
+            Message = $"Appointment #{appointment.AppointmentId} was rescheduled from {oldStart:u} to {start:u}.",
+            CreatedAt = DateTime.UtcNow
+        });
+        dbContext.Notifications.Add(new Notification
+        {
+            UserId = appointment.DoctorId,
+            Message = $"Appointment #{appointment.AppointmentId} was rescheduled from {oldStart:u} to {start:u}.",
+            CreatedAt = DateTime.UtcNow
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return (true, null);
     }
 
     public async Task<bool> CancelAsync(int appointmentId, string changedByUserId, CancellationToken cancellationToken = default)

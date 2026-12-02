@@ -15,14 +15,23 @@ public sealed class DoctorsController(
     ISpecializationService specializationService,
     IDoctorScheduleService scheduleService) : Controller
 {
-    public async Task<IActionResult> Index(int? specializationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? search, int? specializationId, string? location,
+        DateOnly? availableDate, string sort = "name", int page = 1, CancellationToken cancellationToken = default)
     {
-        ViewData["SelectedSpecializationId"] = specializationId;
         var specializations = await specializationService.GetAllAsync(cancellationToken);
-        var doctors = await doctorService.GetAllAsync(specializationId, cancellationToken);
-
-        ViewBag.Specializations = specializations;
-        return View(doctors);
+        var result = await doctorService.SearchAsync(new DoctorSearchRequest(
+            search, specializationId, location, availableDate, sort, page, 9), cancellationToken);
+        return View(new DoctorSearchViewModel
+        {
+            Search = search,
+            SpecializationId = specializationId,
+            Location = location,
+            AvailableDate = availableDate,
+            Sort = sort,
+            Page = page,
+            Result = result,
+            Specializations = specializations
+        });
     }
 
     public async Task<IActionResult> Details(string id, CancellationToken cancellationToken)

@@ -1,22 +1,37 @@
 using System.Security.Claims;
+using System.Text.Json;
 
 using ArabClinic.Application.Invoices;
 using ArabClinic.Domain.Users;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 
 namespace ArabClinic.Web.Controllers;
 
 [Authorize]
-public sealed class InvoicesController(IBillingService billingService) : Controller
+public sealed class InvoicesController(
+    IBillingService billingService,
+    IOnlinePaymentGateway paymentGateway,
+    IConfiguration configuration) : Controller
 {
     [Authorize(Roles = ClinicRoles.Admin)]
     public async Task<IActionResult> Index(string? status, CancellationToken cancellationToken)
     {
         ViewData["CurrentStatus"] = status ?? "All";
-        var invoices = await billingService.GetAllAsync(status, cancellationToken);
+        var invoices = await billingService.GetAllAsync(status, cancellationToken: cancellationToken);
         return View(invoices);
+    }
+
+    [Authorize(Roles = ClinicRoles.Patient)]
+    public async Task<IActionResult> My(string? status, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userId, out var patientId)) return Challenge();
+        ViewData["CurrentStatus"] = status ?? "All";
+        ViewData["PatientInvoiceList"] = true;
+        return View("Index", await billingService.GetAllAsync(status, patientId, cancellationToken));
     }
 
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
@@ -58,5 +73,63 @@ public sealed class InvoicesController(IBillingService billingService) : Control
         }
 
         return RedirectToAction(nameof(Details), new { id = request.InvoiceId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Checkout(int id, CancellationToken cancellationToken)
+    {
+        var invoice = await billingService.GetByIdAsync(id, cancellationToken);
+        if (invoice is null) return NotFound();
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!User.IsInRole(ClinicRoles.Admin) && invoice.PatientId.ToString() != userId) return Forbid();
+        if (invoice.Status == "Cancelled" || invoice.RemainingBalance <= 0)
+            return RedirectToAction(nameof(Details), new { id });
+
+        var returnUrl = Url.Action(nameof(Details), "Invoices", new { id }, Request.Scheme)!;
+        var webhookUrl = Url.Action(nameof(Webhook), "Invoices", null, Request.Scheme)!;
+        var result = await paymentGateway.CreateCheckoutAsync(
+            new(id, invoice.RemainingBalance, configuration["Payments:Currency"] ?? "EGP", returnUrl, webhookUrl),
+            cancellationToken);
+
+        if (!result.Success || result.CheckoutUrl is null)
+        {
+            TempData["PaymentError"] = result.Error;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        return Redirect(result.CheckoutUrl);
+    }
+
+    [AllowAnonymous, HttpPost, IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Webhook(CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(Request.Body);
+        var payload = await reader.ReadToEndAsync(cancellationToken);
+        var signature = Request.Headers["X-Signature"].ToString();
+        if (!paymentGateway.VerifyWebhook(payload, signature)) return Unauthorized();
+
+        try
+        {
+            using var json = JsonDocument.Parse(payload);
+            var root = json.RootElement;
+            if (!root.TryGetProperty("status", out var status) || status.GetString() != "paid") return Ok();
+            if (!root.TryGetProperty("invoiceId", out var invoiceValue) ||
+                !invoiceValue.TryGetInt32(out var invoiceId) ||
+                !root.TryGetProperty("amount", out var amountValue) ||
+                !amountValue.TryGetDecimal(out var amount))
+                return BadRequest("The payment payload is invalid.");
+
+            var reference = root.TryGetProperty("reference", out var value) ? value.GetString() : null;
+            if (string.IsNullOrWhiteSpace(reference)) return BadRequest("A transaction reference is required.");
+
+            var result = await billingService.RecordPaymentAsync(
+                new(invoiceId, amount, "Online", reference), cancellationToken);
+            return result.Success ? Ok() : BadRequest(result.ErrorMessage);
+        }
+        catch (JsonException)
+        {
+            return BadRequest("The payment payload is not valid JSON.");
+        }
     }
 }

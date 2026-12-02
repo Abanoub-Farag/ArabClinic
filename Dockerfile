@@ -24,7 +24,12 @@ RUN dotnet publish src/ArabClinic.Web/ArabClinic.Web.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
+ENV DataProtection__KeysPath=/app/data-protection-keys
+ENV MedicalDocuments__Path=/app/medical-documents
 EXPOSE 8080
-USER $APP_UID
 COPY --from=build /app/publish .
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* && mkdir -p /app/data-protection-keys /app/medical-documents && chown -R $APP_UID:$APP_UID /app
+USER $APP_UID
+VOLUME ["/app/data-protection-keys", "/app/medical-documents"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD curl --fail --silent http://localhost:8080/health/live || exit 1
 ENTRYPOINT ["dotnet", "ArabClinic.Web.dll"]

@@ -17,7 +17,10 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
             doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
                 .Select(item => new DoctorScheduleEntry(item.DayOfWeek, item.StartTime, item.EndTime)).ToArray(),
             doctor.DaysOff.OrderBy(item => item.StartDateTime)
-                .Select(item => new DoctorLeaveEntry(item.StartDateTime, item.EndDateTime, item.Reason)).ToArray());
+                .Select(item => new DoctorLeaveEntry(
+                    ClinicTime.StoredUtcToCairoLocal(item.StartDateTime),
+                    ClinicTime.StoredUtcToCairoLocal(item.EndDateTime),
+                    item.Reason)).ToArray());
     }
 
     public async Task<bool> UpdateAsync(string doctorId, DoctorScheduleManagement schedule, CancellationToken cancellationToken = default)
@@ -43,6 +46,29 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
             return false;
         }
 
+        var futureAppointments = await dbContext.Appointments.AsNoTracking()
+            .Where(item => item.DoctorId == doctorId && item.StartDateTime > DateTime.UtcNow
+                && item.Status != "Cancelled" && item.Status != "Rejected")
+            .Select(item => new { item.StartDateTime, item.EndDateTime })
+            .ToListAsync(cancellationToken);
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        foreach (var appointment in futureAppointments)
+        {
+            var localStart = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(appointment.StartDateTime, DateTimeKind.Utc), cairo);
+            var localEnd = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(appointment.EndDateTime, DateTimeKind.Utc), cairo);
+            var outsideNewHours = !schedule.Schedules.Any(item => item.DayOfWeek == localStart.DayOfWeek
+                && localStart.TimeOfDay >= item.StartTime && localEnd.TimeOfDay <= item.EndTime);
+            var coveredByLeave = schedule.DaysOff.Any(item =>
+            {
+                var leaveStart = ClinicTime.CairoLocalToUtc(item.StartDateTime);
+                var leaveEnd = ClinicTime.CairoLocalToUtc(item.EndDateTime);
+                return appointment.StartDateTime < leaveEnd && appointment.EndDateTime > leaveStart;
+            });
+            if (outsideNewHours || coveredByLeave) return false;
+        }
+
         dbContext.DoctorSchedules.RemoveRange(doctor.Schedules);
         foreach (var item in schedule.Schedules)
         {
@@ -61,8 +87,8 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
             doctor.DaysOff.Add(new Domain.Doctors.DoctorDayOff
             {
                 DoctorId = doctor.DoctorId,
-                StartDateTime = item.StartDateTime,
-                EndDateTime = item.EndDateTime,
+                StartDateTime = ClinicTime.CairoLocalToUtc(item.StartDateTime),
+                EndDateTime = ClinicTime.CairoLocalToUtc(item.EndDateTime),
                 Reason = item.Reason?.Trim()
             });
         }

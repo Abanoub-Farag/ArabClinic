@@ -51,9 +51,14 @@
                     </a>
                 </p>
             </div>
-            <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4 mt-3 mt-sm-0">
-                &larr; Back to Billing List
-            </a>
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4 mt-3 mt-sm-0">&larr; Back to Billing List</a>
+            }
+            else
+            {
+                <a asp-controller="Appointments" asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary rounded-pill px-4 mt-3 mt-sm-0">&larr; Back to Appointment</a>
+            }
         </div>
     </div>
 
@@ -121,6 +126,7 @@
                         </div>
                     </div>
                 </div>
+                <form asp-action="Checkout" asp-route-id="@Model.InvoiceId" method="post"><button class="btn btn-primary rounded-pill w-100">Pay securely online</button></form>
             }
         </div>
 

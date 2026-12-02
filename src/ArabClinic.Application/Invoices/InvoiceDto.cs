@@ -29,7 +29,7 @@ public sealed record RecordPaymentRequest(
 
 public interface IBillingService
 {
-    Task<IReadOnlyList<InvoiceDetailsDto>> GetAllAsync(string? status = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<InvoiceDetailsDto>> GetAllAsync(string? status = null, Guid? patientId = null, CancellationToken cancellationToken = default);
     Task<InvoiceDetailsDto?> GetByIdAsync(int invoiceId, CancellationToken cancellationToken = default);
     Task<InvoiceDetailsDto?> GetByAppointmentIdAsync(int appointmentId, CancellationToken cancellationToken = default);
     Task<(bool Success, string? ErrorMessage)> RecordPaymentAsync(RecordPaymentRequest request, CancellationToken cancellationToken = default);

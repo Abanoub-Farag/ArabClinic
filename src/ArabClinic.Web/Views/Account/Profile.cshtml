@@ -19,6 +19,10 @@
             </div>
             <div class="d-flex gap-2">
                 <a asp-action="ChangePassword" class="btn btn-outline-primary rounded-pill">Change password</a>
+                @if (!Model.EmailConfirmed)
+                {
+                    <form asp-action="SendEmailConfirmation" method="post"><button class="btn btn-outline-primary rounded-pill">Send confirmation email</button></form>
+                }
                 <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Back to dashboard</a>
             </div>
         </div>
@@ -47,7 +51,7 @@
                     <div class="col-md-6">
                         <label asp-for="Email" class="form-label"></label>
                         <input asp-for="Email" class="form-control" autocomplete="email" />
-                        <div class="form-text">Email changes apply immediately and also change the email you use to sign in.</div>
+                        <div class="form-text">Email changes apply immediately, change your sign-in email, and require confirmation before your next sign-in.</div>
                         <span asp-validation-for="Email" class="text-danger small"></span>
                     </div>
                 </div>

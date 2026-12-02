@@ -1,5 +1,7 @@
 using ArabClinic.Application.Accounts;
+using ArabClinic.Application.Analytics;
 using ArabClinic.Application.Appointments;
+using ArabClinic.Application.ClinicSettings;
 using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Invoices;
 using ArabClinic.Application.MedicalRecords;
@@ -24,12 +26,13 @@ public static class DependencyInjection
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var connectionString = configuration.GetConnectionString("ArabClinic")
-            ?? throw new InvalidOperationException("Connection string 'ArabClinic' is not configured.");
-
+        var useInMemory = string.Equals(configuration["Database:Provider"], "InMemory", StringComparison.OrdinalIgnoreCase);
+        var connectionString = configuration.GetConnectionString("ArabClinic");
+        if (!useInMemory && string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Connection string 'ArabClinic' is not configured.");
         services.AddDbContext<ArabClinicDbContext>(options =>
         {
-            options.UseSqlServer(connectionString, sql =>
+            if (useInMemory) { options.UseInMemoryDatabase(configuration["Database:Name"] ?? "ArabClinicLocal"); return; }
+            options.UseSqlServer(connectionString!, sql =>
             {
                 sql.EnableRetryOnFailure(3);
             });
@@ -43,11 +46,21 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IMedicalRecordService, MedicalRecordService>();
+        services.AddSingleton<IMedicalDocumentStorage, LocalMedicalDocumentStorage>();
         services.AddScoped<IMedicalVisitReadService, MedicalVisitReadService>();
         services.AddScoped<IMedicalVisitWriteService, MedicalVisitWriteService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddHttpClient("payments");
+        services.AddScoped<IOnlinePaymentGateway, HttpOnlinePaymentGateway>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddHttpClient("sms");
+        services.AddScoped<INotificationChannelSender, NotificationChannelSender>();
+        services.AddHostedService<NotificationDeliveryWorker>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IAccountMessageSender, SmtpAccountMessageSender>();
+        services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
         return services;
     }

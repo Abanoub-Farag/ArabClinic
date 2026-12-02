@@ -53,7 +53,9 @@
 
             <div class="col-lg-6">
                 <div class="position-relative text-center" data-aos="fade-left" data-aos-delay="300">
-                    <img src="~/assets/img/health/staff-10.webp" alt="ArabClinic Medical Team" class="img-fluid rounded-4 shadow-lg" />
+                    <div class="hero-visual-shell">
+                        <img src="~/assets/img/clinic-doctor-illustration.png" alt="Illustration of an ArabClinic doctor" class="img-fluid hero-doctor-illustration" />
+                    </div>
                     <div class="card shadow-sm border-0 position-absolute bottom-0 start-0 m-3 p-3 bg-white text-start rounded-3 d-none d-sm-block" style="max-width: 250px;">
                         <div class="d-flex align-items-center gap-3">
                             <div class="bg-primary text-white rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
@@ -108,6 +110,8 @@
                 </div>
             </div>
 
+            @if (User.IsInRole("Admin"))
+            {
             <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="400">
                 <div class="card h-100 border-0 shadow-sm p-4 text-center rounded-4 hover-lift">
                     <div class="text-primary fs-1 mb-3"><i class="bi bi-people"></i></div>
@@ -116,6 +120,7 @@
                     <a asp-controller="Patients" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">Patient Portal &rarr;</a>
                 </div>
             </div>
+            }
         </div>
     </div>
 </section>

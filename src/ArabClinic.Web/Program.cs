@@ -5,11 +5,21 @@ using ArabClinic.Domain.Users;
 using ArabClinic.Infrastructure;
 using ArabClinic.Infrastructure.Persistence;
 
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var dataProtectionPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(dataProtectionPath))
+{
+    Directory.CreateDirectory(dataProtectionPath);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath))
+        .SetApplicationName("ArabClinic");
+}
 
 builder.Services
     .AddApplication()
@@ -22,6 +32,7 @@ builder.Services
         options.Password.RequireUppercase = true;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedEmail = true;
     })
     .AddEntityFrameworkStores<ArabClinicDbContext>()
     .AddDefaultTokenProviders();
@@ -31,8 +42,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.SlidingExpiration = true;
 });
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.AddControllersWithViews();
-builder.Services.AddHealthChecks();
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
     var cultures = new[] { new CultureInfo("en-US"), new CultureInfo("ar-EG") };
@@ -84,7 +95,10 @@ app.UseRouting();
 app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<ArabClinic.Web.AuditLoggingMiddleware>();
 
+app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapHealthChecks("/health");
 app.MapControllerRoute(
     name: "default",

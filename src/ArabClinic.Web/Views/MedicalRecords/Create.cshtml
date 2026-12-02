@@ -54,51 +54,18 @@
                         </div>
                     </div>
 
-                    <!-- Prescriptions (Item 1 & 2) -->
-                    <h5 class="fw-bold text-primary mb-3"><i class="bi bi-capsule me-2"></i> Prescribe Medications (Optional)</h5>
-                    
-                    <div class="p-3 bg-light rounded-4 mb-3">
-                        <h6 class="fw-bold mb-3 text-secondary">Medication #1</h6>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Medication Name</label>
-                                <input asp-for="MedicationName1" class="form-control rounded-3" placeholder="e.g. Amoxicillin 500mg" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Dosage</label>
-                                <input asp-for="Dosage1" class="form-control rounded-3" placeholder="1 capsule" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Frequency</label>
-                                <input asp-for="Frequency1" class="form-control rounded-3" placeholder="Every 8 hrs" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Duration</label>
-                                <input asp-for="Duration1" class="form-control rounded-3" placeholder="7 days" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="p-3 bg-light rounded-4 mb-4">
-                        <h6 class="fw-bold mb-3 text-secondary">Medication #2</h6>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Medication Name</label>
-                                <input asp-for="MedicationName2" class="form-control rounded-3" placeholder="e.g. Paracetamol 500mg" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Dosage</label>
-                                <input asp-for="Dosage2" class="form-control rounded-3" placeholder="1 tablet" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Frequency</label>
-                                <input asp-for="Frequency2" class="form-control rounded-3" placeholder="As needed" />
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Duration</label>
-                                <input asp-for="Duration2" class="form-control rounded-3" placeholder="5 days" />
-                            </div>
-                        </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="fw-bold text-primary mb-0"><i class="bi bi-capsule me-2"></i>Prescribed medications</h5><button type="button" id="add-medication" class="btn btn-sm btn-outline-primary">Add medication</button></div>
+                    <div id="medication-rows">
+                    @for (var i = 0; i < Model.PrescriptionItems.Count; i++)
+                    {
+                        <div class="p-3 bg-light rounded-4 mb-3 medication-row"><div class="row g-3 align-items-end">
+                            <div class="col-md-4"><label class="form-label small fw-semibold">Medication</label><input asp-for="PrescriptionItems[i].MedicationName" class="form-control" /></div>
+                            <div class="col-md-2"><label class="form-label small fw-semibold">Dosage</label><input asp-for="PrescriptionItems[i].Dosage" class="form-control" /></div>
+                            <div class="col-md-2"><label class="form-label small fw-semibold">Frequency</label><input asp-for="PrescriptionItems[i].Frequency" class="form-control" /></div>
+                            <div class="col-md-2"><label class="form-label small fw-semibold">Duration</label><input asp-for="PrescriptionItems[i].Duration" class="form-control" /></div>
+                            <div class="col-md-2"><button type="button" class="btn btn-outline-danger w-100 remove-medication">Remove</button></div>
+                        </div></div>
+                    }
                     </div>
 
                     <div class="d-flex gap-3 pt-2">
@@ -114,3 +81,5 @@
         </div>
     </div>
 </div>
+<template id="medication-template"><div class="p-3 bg-light rounded-4 mb-3 medication-row"><div class="row g-3 align-items-end"><div class="col-md-4"><label class="form-label small fw-semibold">Medication</label><input name="PrescriptionItems[__i__].MedicationName" class="form-control" /></div><div class="col-md-2"><label class="form-label small fw-semibold">Dosage</label><input name="PrescriptionItems[__i__].Dosage" class="form-control" /></div><div class="col-md-2"><label class="form-label small fw-semibold">Frequency</label><input name="PrescriptionItems[__i__].Frequency" class="form-control" /></div><div class="col-md-2"><label class="form-label small fw-semibold">Duration</label><input name="PrescriptionItems[__i__].Duration" class="form-control" /></div><div class="col-md-2"><button type="button" class="btn btn-outline-danger w-100 remove-medication">Remove</button></div></div></div></template>
+@section Scripts { <script>const rows=document.getElementById('medication-rows'); const reindex=()=>rows.querySelectorAll('.medication-row').forEach((row,i)=>row.querySelectorAll('input').forEach(input=>input.name=input.name.replace(/PrescriptionItems\[\d+\]/,`PrescriptionItems[${i}]`))); document.getElementById('add-medication').addEventListener('click',()=>{rows.insertAdjacentHTML('beforeend',document.getElementById('medication-template').innerHTML.replaceAll('__i__',rows.children.length));}); rows.addEventListener('click',e=>{if(e.target.classList.contains('remove-medication')){e.target.closest('.medication-row').remove();reindex();}});</script> }

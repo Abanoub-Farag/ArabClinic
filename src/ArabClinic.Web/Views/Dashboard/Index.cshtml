@@ -11,6 +11,7 @@
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Doctors" asp-action="Index"><i class="bi bi-search"></i><h3>Find a doctor</h3><p>Browse doctors and choose a specialist.</p></a></div>
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar2-check"></i><h3>My appointments</h3><p>Review and manage your bookings.</p></a></div>
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Patients" asp-action="MyProfile"><i class="bi bi-person-vcard"></i><h3>My profile</h3><p>Review your patient information.</p></a></div>
+        <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Invoices" asp-action="My"><i class="bi bi-receipt"></i><h3>My invoices</h3><p>Review clinic charges and recorded payments.</p></a></div>
     }
     else if (role == ClinicRoles.Doctor)
     {
@@ -23,6 +24,7 @@
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Patients" asp-action="Index"><i class="bi bi-people"></i><h3>Patients</h3><p>Manage patient profiles.</p></a></div>
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar3"></i><h3>Appointments</h3><p>Manage the clinic schedule.</p></a></div>
         <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="AdminDoctors" asp-action="Index"><i class="bi bi-person-badge"></i><h3>Doctors</h3><p>Create accounts and manage access.</p></a></div>
+        <div class="col-md-4"><a class="feature-tile text-decoration-none" asp-controller="Analytics" asp-action="Index"><i class="bi bi-bar-chart"></i><h3>Analytics</h3><p>Review appointments, demographics, and revenue.</p></a></div>
     }
     </div>
 </div></section>

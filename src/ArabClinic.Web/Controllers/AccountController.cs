@@ -12,7 +12,8 @@ namespace ArabClinic.Web.Controllers;
 
 public sealed class AccountController(
     IAccountService accountService,
-    ISpecializationService specializationService) : Controller
+    ISpecializationService specializationService,
+    IAccountMessageSender messageSender) : Controller
 {
     [AllowAnonymous]
     [HttpGet]
@@ -27,7 +28,7 @@ public sealed class AccountController(
     [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel model)
+    public async Task<IActionResult> Register(RegisterViewModel model, CancellationToken cancellationToken)
     {
         if (!model.AcceptTerms)
         {
@@ -59,7 +60,22 @@ public sealed class AccountController(
             return View(model);
         }
 
-        return RedirectToAction("Index", "Dashboard");
+        var confirmation = await accountService.CreateEmailConfirmationTokenAsync(model.Email);
+        if (confirmation is not null)
+        {
+            var link = Url.Action(nameof(ConfirmEmail), "Account",
+                new { userId = confirmation.Value.UserId, token = confirmation.Value.Token }, Request.Scheme)!;
+            try
+            {
+                await messageSender.SendAsync(model.Email, "Confirm your ArabClinic email",
+                    $"<p>Welcome to ArabClinic.</p><p><a href=\"{link}\">Confirm email address</a></p>", cancellationToken);
+            }
+            catch (InvalidOperationException)
+            {
+                TempData["EmailDeliveryError"] = "Your account was created, but email delivery is temporarily unavailable. Contact the clinic to activate your account.";
+            }
+        }
+        return View("RegisterConfirmation", model.Email);
     }
 
     [AllowAnonymous]
@@ -122,6 +138,7 @@ public sealed class AccountController(
             FullName = profile.FullName,
             Email = profile.Email,
             PhoneNumber = profile.PhoneNumber,
+            EmailConfirmed = profile.EmailConfirmed,
             Patient = profile.Patient is null ? null : new PatientProfileViewModel
             {
                 DateOfBirth = profile.Patient.DateOfBirth,
@@ -198,7 +215,9 @@ public sealed class AccountController(
                 new UpdateAccountProfileRequest(model.FullName, model.Email, model.PhoneNumber, patient, doctor));
             if (result.Succeeded)
             {
-                TempData["ProfileMessage"] = "Your profile has been updated.";
+                TempData["ProfileMessage"] = string.Equals(profile.Email, model.Email, StringComparison.OrdinalIgnoreCase)
+                    ? "Your profile has been updated."
+                    : "Your profile has been updated. Confirm the new email address before your next sign-in.";
                 return RedirectToAction(nameof(Profile));
             }
 
@@ -217,6 +236,7 @@ public sealed class AccountController(
         model.ShowPatientProfile = profile.Patient is not null;
         model.ShowDoctorProfile = profile.Doctor is not null;
         model.Roles = profile.Roles;
+        model.EmailConfirmed = profile.EmailConfirmed;
         model.Specializations = model.ShowDoctorProfile
             ? (await specializationService.GetAllAsync())
                 .Select(item => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(item.Name, item.SpecializationId.ToString(CultureInfo.InvariantCulture)))
@@ -300,6 +320,81 @@ public sealed class AccountController(
 
         TempData["PasswordMessage"] = "Your password has been changed.";
         return RedirectToAction(nameof(ChangePassword));
+    }
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+
+    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (ModelState.IsValid)
+        {
+            var token = await accountService.CreatePasswordResetTokenAsync(model.Email);
+            if (token is not null)
+            {
+                var link = Url.Action(nameof(ResetPassword), "Account",
+                    new { email = model.Email, token }, Request.Scheme)!;
+                try
+                {
+                    await messageSender.SendAsync(model.Email, "Reset your ArabClinic password",
+                        $"<p>Use the following secure link to reset your password:</p><p><a href=\"{link}\">Reset password</a></p>",
+                        cancellationToken);
+                }
+                catch (InvalidOperationException)
+                {
+                    TempData["EmailDeliveryError"] = "Password-reset email delivery is temporarily unavailable. Contact the clinic for help.";
+                }
+            }
+        }
+        return View("ForgotPasswordConfirmation");
+    }
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult ResetPassword(string email, string token) =>
+        View(new ResetPasswordViewModel { Email = email, Token = token });
+
+    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+        var result = await accountService.ResetPasswordAsync(model.Email, model.Token, model.NewPassword);
+        if (result.Succeeded) return View("ResetPasswordConfirmation");
+        foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, error);
+        return View(model);
+    }
+
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> ConfirmEmail(string userId, string token)
+    {
+        var result = await accountService.ConfirmEmailAsync(userId, token);
+        return View(result.Succeeded ? "ConfirmEmailSuccess" : "ConfirmEmailFailure", result.Errors);
+    }
+
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendEmailConfirmation(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var profile = string.IsNullOrWhiteSpace(userId) ? null : await accountService.GetProfileAsync(userId);
+        if (profile is null) return Challenge();
+        var confirmation = await accountService.CreateEmailConfirmationTokenAsync(profile.Email);
+        if (confirmation is not null)
+        {
+            var link = Url.Action(nameof(ConfirmEmail), "Account",
+                new { userId = confirmation.Value.UserId, token = confirmation.Value.Token }, Request.Scheme)!;
+            try
+            {
+                await messageSender.SendAsync(profile.Email, "Confirm your ArabClinic email",
+                    $"<p><a href=\"{link}\">Confirm email address</a></p>", cancellationToken);
+            }
+            catch (InvalidOperationException)
+            {
+                TempData["ProfileMessage"] = "Email delivery is temporarily unavailable. Contact the clinic for help.";
+                return RedirectToAction(nameof(Profile));
+            }
+        }
+        TempData["ProfileMessage"] = "If confirmation is required, an email has been sent.";
+        return RedirectToAction(nameof(Profile));
     }
 
     [Authorize]

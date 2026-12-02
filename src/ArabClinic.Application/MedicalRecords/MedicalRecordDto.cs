@@ -51,4 +51,8 @@ public interface IMedicalRecordService
     Task<MedicalRecordDetailsDto?> GetByAppointmentIdAsync(int appointmentId, CancellationToken cancellationToken = default);
     Task<MedicalRecordDetailsDto?> GetByIdAsync(int medicalRecordId, CancellationToken cancellationToken = default);
     Task<(bool Success, string? ErrorMessage, int MedicalRecordId)> CreateAsync(CreateMedicalRecordRequest request, CancellationToken cancellationToken = default);
+    Task<(bool Success, string? ErrorMessage, MedicalDocumentDto? Document)> AddDocumentAsync(
+        int medicalRecordId, string fileName, string contentType, Stream content, CancellationToken cancellationToken = default);
+    Task<Stream?> OpenDocumentAsync(string storageKey, CancellationToken cancellationToken = default);
+    Task<bool> DeleteDocumentAsync(int medicalRecordId, int documentId, CancellationToken cancellationToken = default);
 }

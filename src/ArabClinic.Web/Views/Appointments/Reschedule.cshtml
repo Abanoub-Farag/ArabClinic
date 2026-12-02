@@ -1,0 +1,37 @@
+@model RescheduleAppointmentViewModel
+@{
+    ViewData["Title"] = "Reschedule appointment";
+}
+
+<div class="container py-4" style="max-width: 720px;">
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h1 class="h3 fw-bold">Reschedule appointment #@Model.AppointmentId</h1>
+        <p class="text-muted">Choose another available time with @Model.DoctorName.</p>
+        <form asp-action="Reschedule" method="post">
+            <input asp-for="AppointmentId" type="hidden" />
+            <input asp-for="DoctorId" type="hidden" />
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+            <div class="row g-3">
+                <div class="col-md-6"><label asp-for="Date" class="form-label"></label><input asp-for="Date" type="date" class="form-control" /></div>
+                <div class="col-md-6"><label asp-for="Time" class="form-label"></label><select asp-for="Time" id="available-slots" class="form-select"><option value="">Choose date</option></select></div>
+            </div>
+            <div class="d-flex gap-2 mt-4"><button class="btn btn-primary">Save new time</button><a asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary">Cancel</a></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const date = document.getElementById('Date'), slots = document.getElementById('available-slots');
+            async function load() {
+                if (!date.value) return;
+                const response = await fetch(`@Url.Action("AvailableSlots")?doctorId=@Uri.EscapeDataString(Model.DoctorId)&date=${encodeURIComponent(date.value)}`);
+                const data = response.ok ? await response.json() : [];
+                slots.innerHTML = '<option value="">Choose a slot</option>' + data.map(x => `<option value="${x.value}">${x.label}</option>`).join('');
+            }
+            date.addEventListener('change', load); load();
+        })();
+    </script>
+}

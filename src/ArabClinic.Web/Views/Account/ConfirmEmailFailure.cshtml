@@ -1,0 +1,3 @@
+@model IReadOnlyList<string>
+@{ ViewData["Title"] = "Confirmation failed"; }
+<div class="container py-5"><div class="alert alert-danger">The confirmation link is invalid or expired. @string.Join(" ", Model)</div></div>

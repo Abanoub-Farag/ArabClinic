@@ -9,7 +9,7 @@ namespace ArabClinic.Infrastructure.Services;
 
 public sealed class BillingService(ArabClinicDbContext dbContext) : IBillingService
 {
-    public async Task<IReadOnlyList<InvoiceDetailsDto>> GetAllAsync(string? status = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InvoiceDetailsDto>> GetAllAsync(string? status = null, Guid? patientId = null, CancellationToken cancellationToken = default)
     {
         var query = dbContext.Invoices
             .AsNoTracking()
@@ -25,6 +25,11 @@ public sealed class BillingService(ArabClinicDbContext dbContext) : IBillingServ
         {
             var trimmedStatus = status.Trim();
             query = query.Where(i => i.Status == trimmedStatus);
+        }
+
+        if (patientId.HasValue)
+        {
+            query = query.Where(i => i.Appointment != null && i.Appointment.PatientId == patientId.Value);
         }
 
         var invoices = await query
@@ -78,12 +83,35 @@ public sealed class BillingService(ArabClinicDbContext dbContext) : IBillingServ
         var invoice = await dbContext.Invoices
             .Include(i => i.Payments)
             .Include(i => i.Appointment)
-                .ThenInclude(a => a!.Patient)
             .FirstOrDefaultAsync(i => i.InvoiceId == request.InvoiceId, cancellationToken);
 
         if (invoice == null)
         {
             return (false, "Invoice was not found.");
+        }
+
+        if (string.Equals(invoice.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Cancelled invoices cannot accept payments.");
+        }
+
+        var transactionReference = string.IsNullOrWhiteSpace(request.TransactionReference)
+            ? $"TXN-{Guid.NewGuid().ToString()[..8].ToUpperInvariant()}"
+            : request.TransactionReference.Trim();
+
+        if (await dbContext.Payments.AnyAsync(
+                payment => payment.TransactionReference == transactionReference,
+                cancellationToken))
+        {
+            // Payment providers retry webhooks. Treat a matching payment for the same
+            // invoice as an idempotent success and reject cross-invoice reuse.
+            var existingInvoiceId = await dbContext.Payments
+                .Where(payment => payment.TransactionReference == transactionReference)
+                .Select(payment => payment.InvoiceId)
+                .SingleAsync(cancellationToken);
+            return existingInvoiceId == request.InvoiceId
+                ? (true, null)
+                : (false, "The transaction reference has already been used.");
         }
 
         var paidSoFar = invoice.Payments.Sum(p => p.Amount);
@@ -101,7 +129,7 @@ public sealed class BillingService(ArabClinicDbContext dbContext) : IBillingServ
             PaymentMethod = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "Cash" : request.PaymentMethod.Trim(),
             PaymentStatus = "Completed",
             PaidAt = DateTime.UtcNow,
-            TransactionReference = request.TransactionReference ?? $"TXN-{Guid.NewGuid().ToString()[..8].ToUpperInvariant()}"
+            TransactionReference = transactionReference
         };
 
         invoice.Payments.Add(payment);

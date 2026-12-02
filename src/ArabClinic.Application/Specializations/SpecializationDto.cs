@@ -10,4 +10,7 @@ public interface ISpecializationService
 {
     Task<IReadOnlyList<SpecializationDto>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<SpecializationDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<(bool Success, string? Error, int Id)> CreateAsync(string name, string? description, CancellationToken cancellationToken = default);
+    Task<(bool Success, string? Error)> UpdateAsync(int id, string name, string? description, CancellationToken cancellationToken = default);
+    Task<(bool Success, string? Error)> DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

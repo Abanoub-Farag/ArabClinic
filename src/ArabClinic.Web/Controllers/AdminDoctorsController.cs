@@ -1,20 +1,30 @@
 using System.Globalization;
+using System.Security.Claims;
 
+using ArabClinic.Application.Accounts;
 using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
 using ArabClinic.Domain.Users;
+using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Web.Models;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArabClinic.Web.Controllers;
 
 [Authorize(Roles = ClinicRoles.Admin)]
-public sealed class AdminDoctorsController(IAdminDoctorService admin, ISpecializationService specializations) : Controller
+public sealed class AdminDoctorsController(
+    IAdminDoctorService admin,
+    ISpecializationService specializations,
+    IAccountService accounts,
+    ArabClinicDbContext db) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken cancellationToken) => View(await admin.GetAllAsync(cancellationToken));
+    public async Task<IActionResult> ChangeRequests(CancellationToken cancellationToken) => View(await db.DoctorProfileChangeRequests.AsNoTracking().Where(x => x.Status == "Pending").OrderBy(x => x.RequestedAt).ToListAsync(cancellationToken));
+    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> ReviewChange(int id, bool approve, string? notes, CancellationToken ct) { var request = await db.DoctorProfileChangeRequests.FindAsync([id], ct); if (request is null || request.Status != "Pending") return NotFound(); if (approve) { var doctor = await db.Doctors.FindAsync([request.DoctorId], ct); if (doctor is null) return NotFound(); doctor.SpecializationId = request.RequestedSpecializationId; doctor.ConsultationFee = request.RequestedConsultationFee; } request.Status = approve ? "Approved" : "Rejected"; request.ReviewNotes = notes; request.ReviewedAt = DateTime.UtcNow; db.AuditLogs.Add(new ArabClinic.Domain.Common.AuditLog { UserId = User.FindFirstValue(ClaimTypes.NameIdentifier), Action = request.Status, EntityType = "DoctorProfileChangeRequest", EntityId = id.ToString(CultureInfo.InvariantCulture), Details = notes }); await db.SaveChangesAsync(ct); return RedirectToAction(nameof(ChangeRequests)); }
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
         var model = new DoctorAdminViewModel(); await Populate(model, cancellationToken); return View(model);
@@ -35,6 +45,15 @@ public sealed class AdminDoctorsController(IAdminDoctorService admin, ISpecializ
     public async Task<IActionResult> SetActive(string id, bool active, CancellationToken cancellationToken)
     {
         if (!await admin.SetActiveAsync(id, active, cancellationToken)) return NotFound();
+        return RedirectToAction(nameof(Index));
+    }
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(string id, string newPassword)
+    {
+        var result = await accounts.AdminResetPasswordAsync(id, newPassword);
+        TempData[result.Succeeded ? "AdminDoctorSuccess" : "AdminDoctorError"] = result.Succeeded
+            ? "The doctor's password was reset and existing sessions were signed out."
+            : string.Join(" ", result.Errors);
         return RedirectToAction(nameof(Index));
     }
     private async Task Populate(DoctorAdminViewModel model, CancellationToken token) => model.Specializations =

@@ -2,6 +2,8 @@ using System.Diagnostics;
 
 using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
+using ArabClinic.Domain.Common;
+using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Web.Models;
 
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +12,8 @@ namespace ArabClinic.Web.Controllers;
 
 public sealed class HomeController(
     IDoctorService doctorService,
-    ISpecializationService specializationService) : Controller
+    ISpecializationService specializationService,
+    ArabClinicDbContext dbContext) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
@@ -33,9 +36,16 @@ public sealed class HomeController(
         return View();
     }
 
-    public IActionResult Contact()
+    public IActionResult Contact() => View(new ContactViewModel());
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Contact(ContactViewModel model, CancellationToken cancellationToken)
     {
-        return View();
+        if (!ModelState.IsValid) return View(model);
+        dbContext.ContactSubmissions.Add(new ContactSubmission { Name = model.Name.Trim(), Email = model.Email.Trim(), Subject = model.Subject.Trim(), Message = model.Message.Trim() });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TempData["ContactSuccess"] = "Your message was received. The clinic team will follow up.";
+        return RedirectToAction(nameof(Contact));
     }
 
     public IActionResult Terms() => View();

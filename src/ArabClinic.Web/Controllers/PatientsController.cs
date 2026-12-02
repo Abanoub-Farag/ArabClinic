@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using ArabClinic.Application.Accounts;
 using ArabClinic.Application.Appointments;
 using ArabClinic.Application.MedicalRecords;
 using ArabClinic.Application.Patients;
@@ -15,7 +16,8 @@ namespace ArabClinic.Web.Controllers;
 public sealed class PatientsController(
     IPatientService patientService,
     IAppointmentService appointmentService,
-    IMedicalVisitReadService medicalVisitReadService) : Controller
+    IMedicalVisitReadService medicalVisitReadService,
+    IAccountService accountService) : Controller
 {
     [Authorize(Roles = ClinicRoles.Admin)]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -179,7 +181,9 @@ public sealed class PatientsController(
     [Authorize(Roles = ClinicRoles.Admin)]
     public async Task<IActionResult> DeleteConfirmed(Guid id, CancellationToken cancellationToken)
     {
-        await patientService.DeleteAsync(id, cancellationToken);
+        var archived = await patientService.DeleteAsync(id, cancellationToken);
+        if (!archived) return NotFound();
+        await accountService.SetAccountEnabledAsync(id.ToString(), false);
         TempData["PatientMessage"] = "Patient archived successfully.";
         return RedirectToAction(nameof(Index));
     }
@@ -194,6 +198,8 @@ public sealed class PatientsController(
         {
             return NotFound();
         }
+
+        await accountService.SetAccountEnabledAsync(id.ToString(), true);
 
         TempData["PatientMessage"] = "Patient restored successfully.";
         return RedirectToAction(nameof(Archived));

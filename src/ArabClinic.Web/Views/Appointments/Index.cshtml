@@ -3,6 +3,8 @@
     ViewData["Title"] = "Appointments Management";
     ViewData["BodyClass"] = "appointment-page";
     var currentStatus = ViewData["CurrentStatus"] as string ?? "All";
+    var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+    DateTime Local(DateTime value) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), cairo);
 }
 
 <div class="container py-4">
@@ -11,9 +13,12 @@
             <h1 class="fw-bold mb-1">Clinic Appointments</h1>
             <p class="text-muted mb-0">Track scheduled patient consultations, clinical completions, and cancellations.</p>
         </div>
-        <a asp-action="Create" class="btn btn-primary rounded-pill px-4 mt-2 mt-sm-0">
-            <i class="bi bi-calendar-plus me-1"></i> Book New Appointment
-        </a>
+        <div class="d-flex gap-2"><a asp-action="Calendar" class="btn btn-outline-primary rounded-pill px-4"><i class="bi bi-calendar3 me-1"></i> Calendar</a>
+        @if (User.IsInRole("Patient") || User.IsInRole("Admin"))
+        {
+            <a asp-action="Create" class="btn btn-primary rounded-pill px-4 mt-2 mt-sm-0"><i class="bi bi-calendar-plus me-1"></i> Book New Appointment</a>
+        }
+        </div>
     </div>
 
     @if (TempData["AppointmentSuccess"] != null)
@@ -46,7 +51,10 @@
             <i class="bi bi-calendar2-x fs-1 text-muted"></i>
             <h4 class="mt-3">No appointments found</h4>
             <p class="text-muted">There are no appointments matching the current filter.</p>
-            <a asp-action="Create" class="btn btn-primary rounded-pill px-4">Book An Appointment</a>
+            @if (User.IsInRole("Patient") || User.IsInRole("Admin"))
+            {
+                <a asp-action="Create" class="btn btn-primary rounded-pill px-4">Book An Appointment</a>
+            }
         </div>
     }
     else
@@ -69,6 +77,8 @@
                     <tbody>
                         @foreach (var app in Model)
                         {
+                            var localStart = Local(app.StartDateTime);
+                            var localEnd = Local(app.EndDateTime);
                             var statusBadge = app.Status switch
                             {
                                 "Completed" => "bg-success",
@@ -97,8 +107,8 @@
                                     <small class="badge bg-light text-dark border">@app.SpecializationName</small>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold">@app.StartDateTime.ToString("MMM dd, yyyy")</div>
-                                    <small class="text-muted">@app.StartDateTime.ToString("hh:mm tt") – @app.EndDateTime.ToString("hh:mm tt")</small>
+                                    <div class="fw-semibold">@localStart.ToString("MMM dd, yyyy")</div>
+                                    <small class="text-muted">@localStart.ToString("hh:mm tt") – @localEnd.ToString("hh:mm tt") <span class="visually-hidden">Cairo time</span></small>
                                 </td>
                                 <td>
                                     <span class="badge @statusBadge rounded-pill px-3 py-2">@app.Status</span>

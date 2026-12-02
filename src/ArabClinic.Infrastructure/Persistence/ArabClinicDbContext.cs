@@ -1,4 +1,5 @@
 using ArabClinic.Domain.Appointments;
+using ArabClinic.Domain.Common;
 using ArabClinic.Domain.Doctors;
 using ArabClinic.Domain.Invoices;
 using ArabClinic.Domain.MedicalRecords;
@@ -32,7 +33,12 @@ public sealed class ArabClinicDbContext(
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<ClinicSettings> ClinicSettings => Set<ClinicSettings>();
     public DbSet<NotificationDeliveryLog> NotificationDeliveryLogs => Set<NotificationDeliveryLog>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ContactSubmission> ContactSubmissions => Set<ContactSubmission>();
+    public DbSet<DoctorProfileChangeRequest> DoctorProfileChangeRequests => Set<DoctorProfileChangeRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

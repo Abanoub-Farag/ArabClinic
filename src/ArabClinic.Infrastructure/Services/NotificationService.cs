@@ -64,4 +64,23 @@ public sealed class NotificationService(ArabClinicDbContext dbContext) : INotifi
         }
         return await query.CountAsync(cancellationToken);
     }
+
+    public async Task<NotificationPreferenceDto> GetPreferencesAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var value = await dbContext.NotificationPreferences.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId, cancellationToken);
+        return value is null ? new(true, true) : new(value.EmailEnabled, value.SmsEnabled);
+    }
+
+    public async Task UpdatePreferencesAsync(string userId, NotificationPreferenceDto preferences, CancellationToken cancellationToken = default)
+    {
+        var value = await dbContext.NotificationPreferences.FirstOrDefaultAsync(item => item.UserId == userId, cancellationToken);
+        if (value is null)
+        {
+            value = new Domain.Notifications.NotificationPreference { UserId = userId };
+            dbContext.NotificationPreferences.Add(value);
+        }
+        value.EmailEnabled = preferences.EmailEnabled;
+        value.SmsEnabled = preferences.SmsEnabled;
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

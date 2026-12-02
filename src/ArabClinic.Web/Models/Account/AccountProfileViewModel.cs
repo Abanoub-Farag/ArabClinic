@@ -18,6 +18,9 @@ public sealed class AccountProfileViewModel : IValidatableObject
     [Display(Name = "Phone number")]
     public string? PhoneNumber { get; set; }
 
+    [BindNever]
+    public bool EmailConfirmed { get; set; }
+
     public PatientProfileViewModel? Patient { get; set; }
     public DoctorProfileViewModel? Doctor { get; set; }
 

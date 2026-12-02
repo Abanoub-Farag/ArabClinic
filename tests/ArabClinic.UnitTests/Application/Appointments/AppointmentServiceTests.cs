@@ -132,6 +132,86 @@ public sealed class AppointmentServiceTests
     }
 
     [Fact]
+    public async Task BookAppointmentAcceptsASecondWorkingIntervalOnTheSameDay()
+    {
+        using var db = CreateDbContext();
+        var doctorUser = new ApplicationUser
+        {
+            Id = "doc-split-hours",
+            FullName = "Dr. Split Hours",
+            Email = "split-hours@test.com"
+        };
+        var doctor = new Doctor
+        {
+            DoctorId = doctorUser.Id,
+            User = doctorUser,
+            IsApproved = true,
+            ConsultationFee = 300,
+            Location = "Room 4",
+            SlotDurationMinutes = 30
+        };
+        doctor.Schedules.Add(new DoctorSchedule
+        {
+            DayOfWeek = DayOfWeek.Monday,
+            StartTime = TimeSpan.FromHours(9),
+            EndTime = TimeSpan.FromHours(12)
+        });
+        doctor.Schedules.Add(new DoctorSchedule
+        {
+            DayOfWeek = DayOfWeek.Monday,
+            StartTime = TimeSpan.FromHours(17),
+            EndTime = TimeSpan.FromHours(20)
+        });
+        var patient = new Patient("Evening Patient", new DateOnly(1990, 1, 1));
+        db.Doctors.Add(doctor);
+        db.Patients.Add(patient);
+        await db.SaveChangesAsync();
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var monday = NextWeekday(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DayOfWeek.Monday);
+        var eveningStartLocal = DateTime.SpecifyKind(
+            monday.ToDateTime(new TimeOnly(18, 0)), DateTimeKind.Unspecified);
+        var eveningStartUtc = TimeZoneInfo.ConvertTimeToUtc(eveningStartLocal, cairo);
+        var service = new AppointmentService(db);
+
+        var result = await service.BookAppointmentAsync(new BookAppointmentRequest(
+            patient.Id,
+            patient.FullName,
+            "evening@test.com",
+            "+201000000000",
+            doctor.DoctorId,
+            eveningStartUtc,
+            eveningStartUtc.AddMinutes(30),
+            "Evening consultation"));
+
+        Assert.True(result.Success, result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RescheduleMovesAppointmentToAnotherAvailableSlot()
+    {
+        using var db = CreateDbContext();
+        var doctorUser = new ApplicationUser { Id = "doc-reschedule", FullName = "Dr. Reschedule", Email = "reschedule@test.com" };
+        var doctor = new Doctor { DoctorId = doctorUser.Id, User = doctorUser, IsApproved = true, Location = "Room 5", SlotDurationMinutes = 30 };
+        var monday = NextWeekday(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DayOfWeek.Monday);
+        doctor.Schedules.Add(new DoctorSchedule { DayOfWeek = DayOfWeek.Monday, StartTime = TimeSpan.FromHours(9), EndTime = TimeSpan.FromHours(18) });
+        var patient = new Patient("Reschedule Patient", new DateOnly(1990, 1, 1));
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var original = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(monday.ToDateTime(new TimeOnly(10, 0)), DateTimeKind.Unspecified), cairo);
+        var replacement = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(monday.ToDateTime(new TimeOnly(15, 0)), DateTimeKind.Unspecified), cairo);
+        var appointment = new Appointment { Doctor = doctor, DoctorId = doctor.DoctorId, Patient = patient, PatientId = patient.Id, StartDateTime = original, EndDateTime = original.AddMinutes(30), Status = "Confirmed" };
+        db.Appointments.Add(appointment);
+        await db.SaveChangesAsync();
+        var service = new AppointmentService(db);
+
+        var result = await service.RescheduleAsync(new RescheduleAppointmentRequest(appointment.AppointmentId, replacement, patient.Id.ToString()));
+
+        Assert.True(result.Success, result.ErrorMessage);
+        var saved = await db.Appointments.AsNoTracking().SingleAsync();
+        Assert.Equal(replacement, saved.StartDateTime);
+        Assert.Equal(replacement.AddMinutes(30), saved.EndDateTime);
+    }
+
+    [Fact]
     public async Task BookAppointmentCreatesAppointmentAndAutoGeneratesInvoice()
     {
         using var db = CreateDbContext();
@@ -176,5 +256,11 @@ public sealed class AppointmentServiceTests
         Assert.Equal(550, appInDb.Invoice.TotalAmount);
         Assert.Equal("Unpaid", appInDb.Invoice.Status);
         Assert.Single(appInDb.StatusHistories);
+    }
+
+    private static DateOnly NextWeekday(DateOnly start, DayOfWeek day)
+    {
+        while (start.DayOfWeek != day) start = start.AddDays(1);
+        return start;
     }
 }

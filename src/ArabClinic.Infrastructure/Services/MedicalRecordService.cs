@@ -1,4 +1,5 @@
 using ArabClinic.Application.MedicalRecords;
+using ArabClinic.Domain.Appointments;
 using ArabClinic.Domain.MedicalRecords;
 using ArabClinic.Domain.Notifications;
 using ArabClinic.Infrastructure.Persistence;
@@ -7,7 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArabClinic.Infrastructure.Services;
 
-public sealed class MedicalRecordService(ArabClinicDbContext dbContext) : IMedicalRecordService
+public sealed class MedicalRecordService(
+    ArabClinicDbContext dbContext,
+    IMedicalDocumentStorage documentStorage) : IMedicalRecordService
 {
     public async Task<MedicalRecordDetailsDto?> GetByAppointmentIdAsync(int appointmentId, CancellationToken cancellationToken = default)
     {
@@ -51,6 +54,7 @@ public sealed class MedicalRecordService(ArabClinicDbContext dbContext) : IMedic
 
         var app = await dbContext.Appointments
             .Include(a => a.MedicalRecord)
+            .Include(a => a.StatusHistories)
             .Include(a => a.Patient)
             .Include(a => a.Doctor)
                 .ThenInclude(d => d!.User)
@@ -96,8 +100,15 @@ public sealed class MedicalRecordService(ArabClinicDbContext dbContext) : IMedic
             record.Prescriptions.Add(prescription);
         }
 
-        // Set appointment status to Completed
+        var previousStatus = app.Status;
         app.Status = "Completed";
+        app.StatusHistories.Add(new AppointmentStatusHistory
+        {
+            OldStatus = previousStatus,
+            NewStatus = "Completed",
+            ChangedByUserId = app.DoctorId,
+            ChangedAt = DateTime.UtcNow
+        });
 
         await dbContext.MedicalRecords.AddAsync(record, cancellationToken);
 
@@ -112,6 +123,72 @@ public sealed class MedicalRecordService(ArabClinicDbContext dbContext) : IMedic
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return (true, null, record.MedicalRecordId);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage, MedicalDocumentDto? Document)> AddDocumentAsync(
+        int medicalRecordId,
+        string fileName,
+        string contentType,
+        Stream content,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await dbContext.MedicalRecords.FindAsync([medicalRecordId], cancellationToken);
+        if (record is null) return (false, "Medical record not found.", null);
+        var extension = Path.GetExtension(fileName);
+        var allowed = new[] { ".pdf", ".png", ".jpg", ".jpeg" };
+        if (!allowed.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            return (false, "Only PDF, PNG, and JPEG documents are supported.", null);
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        var bytes = buffer.ToArray();
+        var validSignature = extension.ToLowerInvariant() switch
+        {
+            ".pdf" => bytes.Length >= 5 && bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8),
+            ".png" => bytes.Length >= 8 && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            _ => bytes.Length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff
+        };
+        if (!validSignature) return (false, "The file contents do not match the selected document type.", null);
+        buffer.Position = 0;
+        var storageKey = await documentStorage.SaveAsync(buffer, extension, cancellationToken);
+        var safeContentType = extension.ToLowerInvariant() switch
+        {
+            ".pdf" => "application/pdf",
+            ".png" => "image/png",
+            _ => "image/jpeg"
+        };
+        var document = new MedicalDocument
+        {
+            MedicalRecordId = medicalRecordId,
+            FileName = Path.GetFileName(fileName),
+            StorageKey = storageKey,
+            ContentType = safeContentType,
+            UploadedAt = DateTime.UtcNow
+        };
+        dbContext.MedicalDocuments.Add(document);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await documentStorage.DeleteAsync(storageKey, cancellationToken);
+            throw;
+        }
+        return (true, null, new MedicalDocumentDto(document.DocumentId, document.FileName,
+            document.StorageKey, document.ContentType, document.UploadedAt));
+    }
+
+    public Task<Stream?> OpenDocumentAsync(string storageKey, CancellationToken cancellationToken = default) =>
+        documentStorage.OpenReadAsync(storageKey, cancellationToken);
+
+    public async Task<bool> DeleteDocumentAsync(int medicalRecordId, int documentId, CancellationToken cancellationToken = default)
+    {
+        var document = await dbContext.MedicalDocuments.FirstOrDefaultAsync(item => item.MedicalRecordId == medicalRecordId && item.DocumentId == documentId, cancellationToken);
+        if (document is null) return false;
+        dbContext.MedicalDocuments.Remove(document);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await documentStorage.DeleteAsync(document.StorageKey, cancellationToken);
+        return true;
     }
 
     private static MedicalRecordDetailsDto Map(MedicalRecord m) =>

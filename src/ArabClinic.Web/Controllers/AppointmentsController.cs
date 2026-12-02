@@ -17,10 +17,11 @@ public sealed class AppointmentsController(
     IAppointmentService appointmentService,
     IAvailabilityService availabilityService,
     IDoctorService doctorService,
-    ISpecializationService specializationService) : Controller
+    ISpecializationService specializationService,
+    ArabClinic.Application.Patients.IPatientService patientService) : Controller
 {
     [HttpGet]
-    [Authorize(Roles = ClinicRoles.Patient)]
+    [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> AvailableSlots(string doctorId, DateOnly date, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(doctorId)) return Json(Array.Empty<AvailableSlotDto>());
@@ -35,6 +36,14 @@ public sealed class AppointmentsController(
         var doctorId = User.IsInRole(ClinicRoles.Doctor) ? userId : null;
         var appointments = await appointmentService.GetAllAsync(status, doctorId, patientId, cancellationToken);
         return View(appointments);
+    }
+
+    public async Task<IActionResult> Calendar(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        Guid? patientId = User.IsInRole(ClinicRoles.Patient) && Guid.TryParse(userId, out var parsed) ? parsed : null;
+        var doctorId = User.IsInRole(ClinicRoles.Doctor) ? userId : null;
+        return View(await appointmentService.GetAllAsync(doctorId: doctorId, patientId: patientId, cancellationToken: cancellationToken));
     }
 
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
@@ -54,7 +63,7 @@ public sealed class AppointmentsController(
         return View(appointment);
     }
 
-    [Authorize(Roles = ClinicRoles.Patient)]
+    [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> Create(string? doctorId, CancellationToken cancellationToken)
     {
         var model = new AppointmentViewModel
@@ -64,15 +73,35 @@ public sealed class AppointmentsController(
             PreferredTime = new TimeSpan(10, 0, 0)
         };
 
+        if (User.IsInRole(ClinicRoles.Patient))
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (Guid.TryParse(userId, out var patientId))
+            {
+                var patient = await patientService.GetByIdAsync(patientId, cancellationToken);
+                if (patient is not null)
+                {
+                    model.PatientId = patient.Id;
+                    model.FullName = patient.FullName;
+                }
+            }
+        }
+
         await PopulateDropdownsAsync(model, cancellationToken);
         return View(model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = ClinicRoles.Patient)]
+    [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> Create(AppointmentViewModel model, CancellationToken cancellationToken)
     {
+        if (User.IsInRole(ClinicRoles.Admin))
+        {
+            ModelState.Remove(nameof(model.FullName));
+            ModelState.Remove(nameof(model.Email));
+            ModelState.Remove(nameof(model.Phone));
+        }
         if (!ModelState.IsValid)
         {
             await PopulateDropdownsAsync(model, cancellationToken);
@@ -85,7 +114,18 @@ public sealed class AppointmentsController(
         var startDateTime = TimeZoneInfo.ConvertTimeToUtc(localStart, cairo);
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userId, out var patientId)) return Challenge();
+        Guid patientId;
+        if (User.IsInRole(ClinicRoles.Admin))
+        {
+            if (!model.PatientId.HasValue || model.PatientId == Guid.Empty)
+            {
+                ModelState.AddModelError(nameof(model.PatientId), "Choose a patient.");
+                await PopulateDropdownsAsync(model, cancellationToken);
+                return View(model);
+            }
+            patientId = model.PatientId.Value;
+        }
+        else if (!Guid.TryParse(userId, out patientId)) return Challenge();
 
         var request = new BookAppointmentRequest(
             patientId,
@@ -95,7 +135,8 @@ public sealed class AppointmentsController(
             model.DoctorId,
             startDateTime,
             null,
-            model.Notes
+            model.Notes,
+            userId
         );
 
         var (success, errorMessage, appointmentId) = await appointmentService.BookAppointmentAsync(request, cancellationToken);
@@ -111,9 +152,63 @@ public sealed class AppointmentsController(
         return RedirectToAction(nameof(Details), new { id = appointmentId });
     }
 
+    [HttpGet]
+    [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
+    public async Task<IActionResult> Reschedule(int id, CancellationToken cancellationToken)
+    {
+        var appointment = await appointmentService.GetByIdAsync(id, cancellationToken);
+        if (appointment is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (User.IsInRole(ClinicRoles.Patient) && appointment.PatientId.ToString() != userId) return Forbid();
+        if (User.IsInRole(ClinicRoles.Patient) && appointment.StartDateTime <= DateTime.UtcNow.AddHours(24))
+        {
+            TempData["AppointmentError"] = "Appointments can only be rescheduled at least 24 hours in advance.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (appointment.Status is "Cancelled" or "Completed" or "Rejected") return BadRequest();
+        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+        var local = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(appointment.StartDateTime, DateTimeKind.Utc), cairo);
+        return View(new RescheduleAppointmentViewModel
+        {
+            AppointmentId = id,
+            DoctorId = appointment.DoctorId,
+            DoctorName = appointment.DoctorName,
+            Date = DateOnly.FromDateTime(local),
+            Time = local.TimeOfDay
+        });
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
+    public async Task<IActionResult> Reschedule(RescheduleAppointmentViewModel model, CancellationToken cancellationToken)
+    {
+        var appointment = await appointmentService.GetByIdAsync(model.AppointmentId, cancellationToken);
+        if (appointment is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
+        if (User.IsInRole(ClinicRoles.Patient) && appointment.PatientId.ToString() != userId) return Forbid();
+        model.DoctorId = appointment.DoctorId;
+        model.DoctorName = appointment.DoctorName;
+        if (!ModelState.IsValid) return View(model);
+        var local = DateTime.SpecifyKind(
+            model.Date!.Value.ToDateTime(TimeOnly.FromTimeSpan(model.Time!.Value)), DateTimeKind.Unspecified);
+        var utc = TimeZoneInfo.ConvertTimeToUtc(local, TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"));
+        var result = await appointmentService.RescheduleAsync(
+            new RescheduleAppointmentRequest(model.AppointmentId, utc, userId), cancellationToken);
+        if (!result.Success)
+        {
+            ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Unable to reschedule appointment.");
+            return View(model);
+        }
+        TempData["AppointmentSuccess"] = "Appointment rescheduled successfully.";
+        return RedirectToAction(nameof(Details), new { id = model.AppointmentId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Doctor + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -121,6 +216,7 @@ public sealed class AppointmentsController(
         var appointment = await appointmentService.GetByIdAsync(id, cancellationToken);
         if (appointment is null) return NotFound();
         if (User.IsInRole(ClinicRoles.Patient) && appointment.PatientId.ToString() != userId) return Forbid();
+        if (User.IsInRole(ClinicRoles.Doctor) && appointment.DoctorId != userId) return Forbid();
         if (User.IsInRole(ClinicRoles.Patient) && appointment.StartDateTime <= DateTime.UtcNow.AddHours(24))
         {
             TempData["AppointmentError"] = "Appointments can only be cancelled at least 24 hours in advance.";
@@ -197,5 +293,12 @@ public sealed class AppointmentsController(
             Text = s.Name,
             Selected = s.Name == model.Department
         }).ToList();
+
+        if (User.IsInRole(ClinicRoles.Admin))
+        {
+            var patients = await patientService.GetAllAsync(cancellationToken);
+            model.PatientOptions = patients.Select(item => new SelectListItem(
+                item.FullName, item.Id.ToString(), item.Id == model.PatientId)).ToList();
+        }
     }
 }

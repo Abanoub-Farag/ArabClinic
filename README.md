@@ -17,6 +17,87 @@ tests/
 Dependencies point inward: `Web -> Application/Infrastructure`,
 `Infrastructure -> Application/Domain`, and `Application -> Domain`.
 
+## Feature status
+
+### Implemented
+
+- Patient registration
+- Login and logout
+- Patient, Doctor, and Admin roles
+- Role-based authorization
+- Role-specific navigation and dashboards
+- Patient profile creation
+- Patient profile editing
+- Patient archive functionality
+- Restore archived patients
+- Doctor listing and details
+- Doctor creation by Admin
+- Doctor activation and deactivation
+- Doctor details editing
+- Doctor password reset by Admin with session invalidation
+- Doctor working schedule management
+- Doctor days-off management
+- Full appointment calendar with role-aware event details
+- Appointment booking
+- Available appointment slots
+- Prevention of duplicate bookings
+- Appointment cancellation
+- Appointment rescheduling
+- Appointment status management
+- Appointment creation by Admin/receptionist
+- Medical visits
+- Medical records
+- Basic prescriptions
+- Printable prescriptions and patient prescription history
+- Medical document upload and download
+- Invoices
+- Manual payment recording by Admin
+- Idempotent online-payment checkout and signed webhook processing
+- In-app notifications
+- Email/SMS notification preferences and retrying background delivery
+- Terms and Privacy pages
+- Password validation checklist
+- Change password
+- Forgot and reset password
+- Email confirmation workflow
+- Account name and email editing
+- Patient account access control through archive and restore
+- Specialization management
+- Clinic settings management
+- Arabic/English language toggle
+- Application-wide Arabic translation and RTL layout support
+- Dashboard statistics, analytics filters, printable views, PDF, and XLSX reports
+- Dedicated patient invoice list
+- Department management
+- Stored contact submissions and Admin inbox
+- Audit-log schema and Admin viewer
+- Doctor profile change-request approval workflow
+- Search, sorting, filtering, and pagination
+- Persistent Data Protection key storage
+- Live and database-readiness health checks
+- Chromium end-to-end journeys for public UI, RTL, accessibility, and authorization redirects
+- Database migrations and seeding
+- Initial Admin account seeding
+- Docker and SQL Server configuration
+- CI/CD deployment workflows
+- Health-check endpoint
+
+### Requires environment activation
+
+All application-owned features are implemented. The following adapters remain
+inactive until the deployment owner supplies real service accounts and host
+configuration:
+
+- SMTP credentials for live email delivery.
+- SMS provider endpoint and bearer token.
+- Payment-provider endpoint, API key, and webhook signing secret.
+- Production SQL Server, Data Protection storage, medical-document storage,
+  public URL, FTP credentials, and monitoring/alerting destination.
+
+The CI workflow builds, audits, tests, runs Chromium journeys, publishes,
+deploys, and verifies readiness. A live rollback drill still requires access to
+the production host and its retained previous deployment package.
+
 ## Local development
 
 Install the .NET SDK version selected by `global.json`. ArabClinic requires a
@@ -97,8 +178,9 @@ dotnet test --configuration Release
 dotnet run --project src/ArabClinic.Web
 ```
 
-The web application is available at the root URL. The health endpoint is
-available at `/health`.
+The web application is available at the root URL. Liveness is exposed at
+`/health/live`; database readiness is exposed at `/health/ready`; `/health`
+checks all registered dependencies.
 
 Authentication uses Patient, Doctor, and Admin roles. Configure the first admin
 with user secrets for local development:
@@ -117,6 +199,38 @@ docker compose up --build
 
 The web application is then available at `http://localhost:8080`.
 
+### External delivery, payments, and document configuration
+
+Password recovery and email confirmation use SMTP when the following settings
+are provided through user secrets or environment variables. When SMTP is not
+configured, development builds log the generated message instead of sending it.
+
+```text
+Email__From
+Email__Smtp__Host
+Email__Smtp__Port
+Email__Smtp__EnableSsl
+Email__Smtp__Username
+Email__Smtp__Password
+Notifications__Sms__Endpoint
+Notifications__Sms__Token
+Payments__Endpoint
+Payments__ApiKey
+Payments__WebhookSecret
+Payments__Currency
+```
+
+The generic SMS and payment adapters send JSON over HTTPS with bearer
+authentication. Configure provider-side field mapping or replace the adapter
+when a vendor requires a proprietary protocol. Payment callbacks must send the
+configured HMAC-SHA256 signature in `X-Signature`; repeated callbacks are
+idempotent by transaction reference.
+
+Medical documents are stored outside the public web root. Set
+`MedicalDocuments__Path` to a persistent, access-controlled directory in
+production. Uploaded files are limited to PDF, PNG, and JPEG files of at most
+10 MB and are served only through authorized controller actions.
+
 ## Production deployment requirements
 
 The hosting environment must provide:
@@ -129,6 +243,8 @@ The hosting environment must provide:
   the host configuration after the account has been created.
 - Persistent ASP.NET Core Data Protection keys when running more than one
   instance, so authentication cookies survive restarts and load balancing.
+- `Email__*`, `Notifications__Sms__*`, and `Payments__*` secrets when the
+  corresponding external channels are enabled.
 
 The application applies EF Core migrations and seeds reference data during
 startup, so the database login needs schema-change permissions during a

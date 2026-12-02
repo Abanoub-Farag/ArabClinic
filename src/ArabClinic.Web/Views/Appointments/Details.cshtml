@@ -9,6 +9,9 @@
         "Cancelled" => "bg-danger",
         _ => "bg-secondary"
     };
+    var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+    var localStart = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Model.StartDateTime, DateTimeKind.Utc), cairo);
+    var localEnd = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Model.EndDateTime, DateTimeKind.Utc), cairo);
 }
 
 <div class="container py-4">
@@ -44,11 +47,15 @@
                     <span class="badge @statusBadge fs-6 rounded-pill px-3 py-2">@Model.Status</span>
                 </div>
                 <p class="text-muted mb-0">
-                    <i class="bi bi-calendar3 me-1"></i> @Model.StartDateTime.ToString("dddd, MMMM dd, yyyy") &nbsp;|&nbsp;
-                    <i class="bi bi-clock me-1"></i> @Model.StartDateTime.ToString("hh:mm tt") – @Model.EndDateTime.ToString("hh:mm tt")
+                    <i class="bi bi-calendar3 me-1"></i> @localStart.ToString("dddd, MMMM dd, yyyy") &nbsp;|&nbsp;
+                    <i class="bi bi-clock me-1"></i> @localStart.ToString("hh:mm tt") – @localEnd.ToString("hh:mm tt") <span class="small">Cairo time</span>
                 </p>
             </div>
             <div class="d-flex gap-2 mt-3 mt-sm-0">
+                @if ((Model.Status is "Scheduled" or "Pending" or "Confirmed") && (User.IsInRole("Patient") || User.IsInRole("Admin")))
+                {
+                    <a asp-action="Reschedule" asp-route-id="@Model.AppointmentId" class="btn btn-outline-primary rounded-pill px-3"><i class="bi bi-calendar2-week me-1"></i> Reschedule</a>
+                }
                 @if ((Model.Status == "Scheduled" || Model.Status == "Pending") && (User.IsInRole("Doctor") || User.IsInRole("Admin")))
                 {
                     <form asp-action="ChangeStatus" asp-route-id="@Model.AppointmentId" method="post" class="d-inline"><input type="hidden" name="status" value="Confirmed"/><button type="submit" class="btn btn-success rounded-pill px-4"><i class="bi bi-check2 me-1"></i> Confirm</button></form>
@@ -62,7 +69,7 @@
                         </button>
                     </form>
                 }
-                @if ((Model.Status is "Scheduled" or "Pending" or "Confirmed") && (User.IsInRole("Patient") || User.IsInRole("Admin")))
+                @if ((Model.Status is "Scheduled" or "Pending" or "Confirmed") && (User.IsInRole("Patient") || User.IsInRole("Doctor") || User.IsInRole("Admin")))
                 {
                     <form asp-action="Cancel" asp-route-id="@Model.AppointmentId" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this appointment?');">
                         <button type="submit" class="btn btn-outline-danger rounded-pill px-3">
@@ -147,7 +154,7 @@
             <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h4 class="fw-bold mb-0"><i class="bi bi-clipboard2-pulse text-primary me-2"></i> Medical Record</h4>
-                    @if (Model.MedicalRecord == null)
+                    @if (Model.MedicalRecord == null && (User.IsInRole("Doctor") || User.IsInRole("Admin")))
                     {
                         <a asp-controller="MedicalRecords" asp-action="Create" asp-route-appointmentId="@Model.AppointmentId" class="btn btn-sm btn-primary rounded-pill">
                             <i class="bi bi-plus-circle me-1"></i> Add Record
@@ -210,7 +217,7 @@
                         </div>
                     </div>
                     <a asp-controller="Invoices" asp-action="Details" asp-route-id="@Model.Invoice.InvoiceId" class="btn btn-outline-primary rounded-pill w-100">
-                        View Invoice & Record Payment &rarr;
+                        @(User.IsInRole("Admin") ? "View Invoice & Record Payment" : "View Invoice") &rarr;
                     </a>
                 }
             </div>

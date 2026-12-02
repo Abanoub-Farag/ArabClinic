@@ -7,15 +7,13 @@ public sealed class CreateMedicalRecordViewModel
     public string? Symptoms { get; set; }
     public string? TreatmentNotes { get; set; }
 
-    // Prescription Item 1
-    public string? MedicationName1 { get; set; }
-    public string? Dosage1 { get; set; }
-    public string? Frequency1 { get; set; }
-    public string? Duration1 { get; set; }
+    public List<PrescriptionItemViewModel> PrescriptionItems { get; set; } = [new()];
+}
 
-    // Prescription Item 2
-    public string? MedicationName2 { get; set; }
-    public string? Dosage2 { get; set; }
-    public string? Frequency2 { get; set; }
-    public string? Duration2 { get; set; }
+public sealed class PrescriptionItemViewModel
+{
+    public string? MedicationName { get; set; }
+    public string? Dosage { get; set; }
+    public string? Frequency { get; set; }
+    public string? Duration { get; set; }
 }

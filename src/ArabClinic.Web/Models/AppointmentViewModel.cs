@@ -40,4 +40,18 @@ public sealed class AppointmentViewModel
 
     public List<SelectListItem> DoctorOptions { get; set; } = [];
     public List<SelectListItem> DepartmentOptions { get; set; } = [];
+    public List<SelectListItem> PatientOptions { get; set; } = [];
+}
+
+public sealed class RescheduleAppointmentViewModel
+{
+    public int AppointmentId { get; set; }
+    public string DoctorId { get; set; } = string.Empty;
+    public string DoctorName { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Date)]
+    public DateOnly? Date { get; set; }
+
+    [Required]
+    public TimeSpan? Time { get; set; }
 }

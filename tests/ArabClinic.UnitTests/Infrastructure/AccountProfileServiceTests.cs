@@ -61,6 +61,36 @@ public sealed class AccountProfileServiceTests
     }
 
     [Fact]
+    public async Task PasswordResetTokenChangesThePassword()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("recover@test.local");
+        var token = await test.Service.CreatePasswordResetTokenAsync(user.Email!);
+
+        Assert.NotNull(token);
+        var result = await test.Service.ResetPasswordAsync(user.Email!, token, "Recovered-Password456!");
+
+        Assert.True(result.Succeeded);
+        Assert.True(await test.UserManager.CheckPasswordAsync(user, "Recovered-Password456!"));
+    }
+
+    [Fact]
+    public async Task EmailConfirmationTokenConfirmsTheAddress()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("confirm@test.local");
+        user.EmailConfirmed = false;
+        Assert.True((await test.UserManager.UpdateAsync(user)).Succeeded);
+        var confirmation = await test.Service.CreateEmailConfirmationTokenAsync(user.Email!);
+
+        Assert.NotNull(confirmation);
+        var result = await test.Service.ConfirmEmailAsync(confirmation.Value.UserId, confirmation.Value.Token);
+
+        Assert.True(result.Succeeded);
+        Assert.True((await test.UserManager.FindByIdAsync(user.Id))!.EmailConfirmed);
+    }
+
+    [Fact]
     public async Task GetProfileReturnsTheAuthenticatedUsersPatientFields()
     {
         await using var test = await TestContext.CreateAsync();
@@ -186,7 +216,10 @@ public sealed class AccountProfileServiceTests
 
         Assert.True(result.Succeeded);
         var updated = await test.Db.Doctors.AsNoTracking().Include(item => item.Schedules).SingleAsync();
-        Assert.Equal(50, updated.ConsultationFee);
+        Assert.Equal(20, updated.ConsultationFee);
+        var pending = await test.Db.DoctorProfileChangeRequests.AsNoTracking().SingleAsync();
+        Assert.Equal(50, pending.RequestedConsultationFee);
+        Assert.Equal("Pending", pending.Status);
         Assert.Equal("New room", updated.Location);
         Assert.Equal(45, updated.SlotDurationMinutes);
         Assert.Collection(updated.Schedules,

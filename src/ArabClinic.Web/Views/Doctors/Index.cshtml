@@ -1,88 +1,17 @@
-@model IReadOnlyList<DoctorDto>
-@{
-    ViewData["Title"] = "Our Doctors";
-    ViewData["BodyClass"] = "doctors-page";
-    var specializations = ViewBag.Specializations as IReadOnlyList<SpecializationDto> ?? [];
-    var selectedSpecId = ViewData["SelectedSpecializationId"] as int?;
-}
-
+@model DoctorSearchViewModel
+@{ ViewData["Title"] = "Find a doctor"; ViewData["BodyClass"] = "doctors-page"; }
 <div class="container py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="fw-bold mb-1">Our Medical Specialists</h1>
-            <p class="text-muted mb-0">Browse certified physicians, review clinical fees, and book direct appointments.</p>
-        </div>
-        <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary rounded-pill px-4 mt-2 mt-sm-0">
-            <i class="bi bi-calendar-plus me-1"></i> Book Appointment
-        </a>
-    </div>
-
-    <!-- Filter Pills by Specialization -->
-    <div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
-        <a asp-action="Index" class="btn btn-sm rounded-pill @(!selectedSpecId.HasValue ? "btn-primary" : "btn-outline-secondary")">
-            All Doctors (@Model.Count)
-        </a>
-        @foreach (var spec in specializations)
-        {
-            <a asp-action="Index" asp-route-specializationId="@spec.SpecializationId"
-               class="btn btn-sm rounded-pill @(selectedSpecId == spec.SpecializationId ? "btn-primary" : "btn-outline-secondary")">
-                @spec.Name (@spec.DoctorCount)
-            </a>
-        }
-    </div>
-
-    @if (Model.Count == 0)
-    {
-        <div class="text-center py-5">
-            <i class="bi bi-person-x fs-1 text-muted"></i>
-            <h4 class="mt-3">No doctors found</h4>
-            <p class="text-muted">No specialists match the selected criteria.</p>
-            <a asp-action="Index" class="btn btn-outline-primary rounded-pill">View All Doctors</a>
-        </div>
-    }
-    else
-    {
-        <div class="row g-4">
-            @for (int i = 0; i < Model.Count; i++)
-            {
-                var doc = Model[i];
-                var imgIndex = (i % 6) + 1;
-                <div class="col-lg-4 col-md-6" data-aos="fade-up">
-                    <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
-                        <div class="position-relative">
-                            <img src="~/assets/img/health/staff-@(imgIndex).webp" class="card-img-top object-fit-cover" style="height: 250px;" alt="@doc.FullName" />
-                            <span class="badge bg-primary position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill">
-                                @doc.SpecializationName
-                            </span>
-                        </div>
-                        <div class="card-body p-4 d-flex flex-column">
-                            <h4 class="fw-bold mb-1">@doc.FullName</h4>
-                            <p class="text-muted small mb-2"><i class="bi bi-geo-alt me-1 text-primary"></i>@doc.Location</p>
-                            <p class="text-muted small mb-3"><i class="bi bi-envelope me-1 text-primary"></i>@doc.Email</p>
-
-                            <div class="bg-light rounded-3 p-3 mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <small class="text-muted">Consultation Fee</small>
-                                    <span class="fw-bold text-primary fs-5">@doc.ConsultationFee.ToString("C0")</span>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <small class="text-muted">Working Days</small>
-                                    <span class="small fw-semibold text-dark">Mon – Fri</span>
-                                </div>
-                            </div>
-
-                            <div class="mt-auto d-flex gap-2">
-                                <a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@doc.DoctorId" class="btn btn-primary rounded-pill flex-grow-1">
-                                    Book Visit
-                                </a>
-                                <a asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary rounded-pill px-3">
-                                    Details
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
-    }
+ <div class="d-flex justify-content-between align-items-center mb-4"><div><h1 class="fw-bold">Find a doctor</h1><p class="text-muted">Search by name, specialty, location, or availability.</p></div><a asp-controller="Appointments" asp-action="Create" class="btn btn-primary rounded-pill">Book appointment</a></div>
+ <form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4" role="search" aria-label="Doctor search"><div class="row g-3">
+  <div class="col-lg-3"><label asp-for="Search" class="form-label">Doctor name</label><input asp-for="Search" class="form-control" placeholder="Search doctors"/></div>
+  <div class="col-lg-2"><label asp-for="SpecializationId" class="form-label">Specialty</label><select asp-for="SpecializationId" class="form-select"><option value="">All specialties</option>@foreach(var item in Model.Specializations){<option value="@item.SpecializationId">@item.Name</option>}</select></div>
+  <div class="col-lg-2"><label asp-for="Location" class="form-label"></label><input asp-for="Location" class="form-control" placeholder="Clinic location"/></div>
+  <div class="col-lg-2"><label asp-for="AvailableDate" class="form-label">Available on</label><input asp-for="AvailableDate" type="date" class="form-control"/></div>
+  <div class="col-lg-2"><label asp-for="Sort" class="form-label">Sort by</label><select asp-for="Sort" class="form-select"><option value="name">Name</option><option value="fee-low">Lowest fee</option><option value="fee-high">Highest fee</option><option value="location">Location</option></select></div>
+  <div class="col-lg-1 d-flex align-items-end"><button class="btn btn-primary w-100" aria-label="Apply filters"><i class="bi bi-search"></i></button></div>
+ </div></form>
+ <p aria-live="polite"><strong>@Model.Result.TotalCount</strong> doctors found</p>
+ @if(Model.Result.Items.Count == 0){<div class="alert alert-info">No doctors match these filters. <a asp-action="Index">Clear filters</a>.</div>}
+ <div class="row g-4">@for(var i=0;i<Model.Result.Items.Count;i++){var doc=Model.Result.Items[i];<div class="col-lg-4 col-md-6"><article class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden"><img src="~/assets/img/health/staff-@((i%6)+1).webp" class="card-img-top object-fit-cover" style="height:220px" alt="Portrait of @doc.FullName"/><div class="card-body d-flex flex-column"><span class="badge bg-primary-subtle text-primary align-self-start">@doc.SpecializationName</span><h2 class="h4 mt-2">@doc.FullName</h2><p><i class="bi bi-geo-alt" aria-hidden="true"></i> @doc.Location</p><p><strong>@doc.ConsultationFee.ToString("C0")</strong> · @doc.SlotDurationMinutes minutes</p><div class="mt-auto d-flex gap-2"><a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@doc.DoctorId" class="btn btn-primary flex-grow-1">Book</a><a asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary">Details</a></div></div></article></div>}</div>
+ @if(Model.Result.TotalPages > 1){<nav class="mt-4" aria-label="Doctor results pages"><ul class="pagination justify-content-center">@for(var p=1;p<=Model.Result.TotalPages;p++){<li class="page-item @(p==Model.Result.Page?"active":"")"><a class="page-link" asp-route-page="@p" asp-route-search="@Model.Search" asp-route-specializationId="@Model.SpecializationId" asp-route-location="@Model.Location" asp-route-availableDate="@Model.AvailableDate" asp-route-sort="@Model.Sort">@p</a></li>}</ul></nav>}
 </div>

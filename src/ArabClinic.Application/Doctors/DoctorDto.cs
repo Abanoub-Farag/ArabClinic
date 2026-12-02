@@ -26,8 +26,17 @@ public sealed record DoctorDayOffDto(
     DateTime EndDateTime,
     string? Reason);
 
+public sealed record DoctorSearchRequest(string? Search, int? SpecializationId, string? Location,
+    DateOnly? AvailableDate, string Sort, int Page, int PageSize);
+
+public sealed record DoctorSearchResult(IReadOnlyList<DoctorDto> Items, int TotalCount, int Page, int PageSize)
+{
+    public int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+}
+
 public interface IDoctorService
 {
     Task<IReadOnlyList<DoctorDto>> GetAllAsync(int? specializationId = null, CancellationToken cancellationToken = default);
     Task<DoctorDto?> GetByIdAsync(string doctorId, CancellationToken cancellationToken = default);
+    Task<DoctorSearchResult> SearchAsync(DoctorSearchRequest request, CancellationToken cancellationToken = default);
 }

@@ -4,6 +4,7 @@ public sealed record AccountProfile(
     string FullName,
     string Email,
     string? PhoneNumber,
+    bool EmailConfirmed,
     IReadOnlyList<string> Roles,
     PatientProfile? Patient = null,
     DoctorProfile? Doctor = null);

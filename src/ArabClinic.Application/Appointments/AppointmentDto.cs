@@ -69,13 +69,20 @@ public sealed record BookAppointmentRequest(
     string DoctorId,
     DateTime StartDateTime,
     DateTime? EndDateTime,
-    string? Notes);
+    string? Notes,
+    string? ChangedByUserId = null);
+
+public sealed record RescheduleAppointmentRequest(
+    int AppointmentId,
+    DateTime StartDateTime,
+    string ChangedByUserId);
 
 public interface IAppointmentService
 {
     Task<IReadOnlyList<AppointmentDto>> GetAllAsync(string? status = null, string? doctorId = null, Guid? patientId = null, CancellationToken cancellationToken = default);
     Task<AppointmentDetailsDto?> GetByIdAsync(int appointmentId, CancellationToken cancellationToken = default);
     Task<(bool Success, string? ErrorMessage, int AppointmentId)> BookAppointmentAsync(BookAppointmentRequest request, CancellationToken cancellationToken = default);
+    Task<(bool Success, string? ErrorMessage)> RescheduleAsync(RescheduleAppointmentRequest request, CancellationToken cancellationToken = default);
     Task<bool> UpdateStatusAsync(int appointmentId, string newStatus, string changedByUserId, CancellationToken cancellationToken = default);
     Task<bool> CancelAsync(int appointmentId, string changedByUserId, CancellationToken cancellationToken = default);
 }

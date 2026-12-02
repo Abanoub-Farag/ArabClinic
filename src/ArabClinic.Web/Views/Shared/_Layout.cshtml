@@ -1,21 +1,24 @@
 @using ArabClinic.Domain.Users
 @using System.Globalization
+@using ArabClinic.Application.ClinicSettings
+@inject IClinicSettingsService ClinicSettingsService
 @{
     var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     string T(string english, string arabic) => isArabic ? arabic : english;
+    var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
 }
 <!DOCTYPE html>
 <html lang="@(isArabic ? "ar" : "en")" dir="@(isArabic ? "rtl" : "ltr")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - ArabClinic</title>
+    <title>@ViewData["Title"] - @clinicSettings.ClinicName</title>
     <meta name="description" content="ArabClinic - Modern healthcare and clinic management platform" />
     <link rel="icon" href="~/assets/img/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Montserrat:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="~/assets/vendor/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="@(isArabic ? Url.Content("~/assets/vendor/bootstrap/css/bootstrap.rtl.min.css") : Url.Content("~/assets/vendor/bootstrap/css/bootstrap.min.css"))" />
     <link rel="stylesheet" href="~/assets/vendor/bootstrap-icons/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/assets/vendor/aos/aos.css" />
     <link rel="stylesheet" href="~/assets/vendor/glightbox/css/glightbox.min.css" />
@@ -25,15 +28,16 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="@ViewData["BodyClass"]">
+    <a class="skip-link" href="#main-content">@T("Skip to main content", "تخطي إلى المحتوى الرئيسي")</a>
     <header id="header" class="header fixed-top">
         <div class="topbar d-flex align-items-center dark-background">
             <div class="container d-flex justify-content-center justify-content-md-between">
                 <div class="contact-info d-flex align-items-center">
-                    <i class="bi bi-envelope"><a href="mailto:care@arabclinic.com">care@arabclinic.com</a></i>
-                    <i class="bi bi-phone ms-4"><span>+20 100 000 0000</span></i>
+                    <i class="bi bi-envelope"><a href="mailto:@clinicSettings.ContactEmail">@clinicSettings.ContactEmail</a></i>
+                    <i class="bi bi-phone ms-4"><span>@clinicSettings.Phone</span></i>
                 </div>
                 <div class="d-none d-md-flex align-items-center gap-3">
-                    <span><i class="bi bi-clock me-1"></i> Open daily, 8:00 AM–10:00 PM</span>
+                    <span><i class="bi bi-clock me-1"></i> @clinicSettings.OpeningHours</span>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <a asp-controller="Notifications" asp-action="Index" class="text-white text-decoration-none"><i class="bi bi-bell-fill"></i> @T("Notifications", "الإشعارات")</a>
@@ -51,7 +55,7 @@
             <div class="container position-relative d-flex align-items-center justify-content-between">
                 <a asp-controller="Home" asp-action="Index" class="logo d-flex align-items-center">
                     <i class="bi bi-heart-pulse-fill brand-mark me-2 text-primary fs-3"></i>
-                    <h1 class="sitename mb-0">ArabClinic</h1>
+                    <h1 class="sitename mb-0">@clinicSettings.ClinicName</h1>
                 </a>
                 <nav id="navmenu" class="navmenu">
                     <ul>
@@ -66,6 +70,11 @@
                             {
                                 <li><a asp-controller="Patients" asp-action="Index">@T("Patients", "المرضى")</a></li>
                                 <li><a asp-controller="Invoices" asp-action="Index">@T("Billing", "الحسابات")</a></li>
+                                <li><a asp-controller="Specializations" asp-action="Index">@T("Manage specialties", "إدارة التخصصات")</a></li>
+                                <li><a asp-controller="ClinicSettings" asp-action="Index">@T("Clinic settings", "إعدادات العيادة")</a></li>
+                                <li><a asp-controller="Operations" asp-action="Contacts">@T("Contact inbox", "صندوق التواصل")</a></li>
+                                <li><a asp-controller="Operations" asp-action="Audit">@T("Audit log", "سجل التدقيق")</a></li>
+                                <li><a asp-controller="Operations" asp-action="Departments">@T("Departments", "الأقسام")</a></li>
                             }
                             <li><a asp-controller="Notifications" asp-action="Index">@T("Notifications", "الإشعارات")</a></li>
                         }
@@ -76,24 +85,27 @@
                             <li><a asp-controller="Account" asp-action="Register">@T("Sign up", "إنشاء حساب")</a></li>
                         }
                     </ul>
-                    <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+                    <button type="button" class="mobile-nav-toggle d-xl-none" aria-label="@T("Open navigation", "فتح قائمة التنقل")" aria-controls="navmenu" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i></button>
                 </nav>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-none d-lg-flex align-items-center gap-2">
+                    <div class="d-none d-lg-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-primary rounded-circle theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")" title="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-flex align-items-center gap-2">
                         <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-primary rounded-pill">@User.Identity.Name</a>
                         <button class="btn btn-primary rounded-pill">@T("Sign out", "تسجيل الخروج")</button>
                     </form>
+                    </div>
                 }
                 else
                 {
-                    <a asp-controller="Account" asp-action="Login" class="btn btn-primary d-none d-lg-inline-block rounded-pill px-4">@T("Sign in", "تسجيل الدخول")</a>
+                    <div class="d-none d-lg-flex gap-2"><button type="button" class="btn btn-outline-primary rounded-circle theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars" aria-hidden="true"></i></button><a asp-controller="Account" asp-action="Login" class="btn btn-primary rounded-pill px-4">@T("Sign in", "تسجيل الدخول")</a></div>
                 }
             </div>
         </div>
     </header>
 
-    <main class="main" style="min-height: 70vh; padding-top: 110px;">
+    <main id="main-content" class="main" style="min-height: 70vh; padding-top: 110px;" tabindex="-1">
         @RenderBody()
     </main>
 
@@ -103,45 +115,49 @@
                 <div class="col-lg-4 col-md-6 footer-about">
                     <a asp-controller="Home" asp-action="Index" class="logo d-flex align-items-center mb-3">
                         <i class="bi bi-heart-pulse-fill text-primary fs-4 me-2"></i>
-                        <span class="sitename fw-bold fs-4">ArabClinic</span>
+                        <span class="sitename fw-bold fs-4">@clinicSettings.ClinicName</span>
                     </a>
-                    <p>Providing compassionate, state-of-the-art medical services. Seamless clinical scheduling, patient records, and comprehensive specialty care.</p>
-                    <div class="social-links d-flex mt-4">
-                        <a href="#!" class="btn btn-sm btn-outline-secondary rounded-circle me-2"><i class="bi bi-twitter-x"></i></a>
-                        <a href="#!" class="btn btn-sm btn-outline-secondary rounded-circle me-2"><i class="bi bi-facebook"></i></a>
-                        <a href="#!" class="btn btn-sm btn-outline-secondary rounded-circle me-2"><i class="bi bi-instagram"></i></a>
-                        <a href="#!" class="btn btn-sm btn-outline-secondary rounded-circle"><i class="bi bi-linkedin"></i></a>
-                    </div>
+                    <p>Coordinated appointments, clinical records, and specialty care in one secure clinic workspace.</p>
                 </div>
                 <div class="col-lg-2 col-6 footer-links">
                     <h4>Clinical Care</h4>
                     <ul class="list-unstyled">
-                        <li class="mb-2"><a asp-controller="Appointments" asp-action="Index" class="text-decoration-none text-muted">Appointments</a></li>
+                        <li class="mb-2"><a asp-controller="@(User.Identity?.IsAuthenticated == true ? "Appointments" : "Doctors")" asp-action="Index" class="text-decoration-none">Appointments</a></li>
                         <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none text-muted">Our Doctors</a></li>
                         <li class="mb-2"><a asp-controller="Departments" asp-action="Index" class="text-decoration-none text-muted">Departments</a></li>
-                        <li class="mb-2"><a asp-controller="Patients" asp-action="Index" class="text-decoration-none text-muted">Patient Portal</a></li>
+                        <li class="mb-2"><a asp-controller="@(User.Identity?.IsAuthenticated == true ? "Dashboard" : "Account")" asp-action="@(User.Identity?.IsAuthenticated == true ? "Index" : "Login")" class="text-decoration-none">Patient Portal</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-2 col-6 footer-links">
                     <h4>Operations</h4>
                     <ul class="list-unstyled">
-                        <li class="mb-2"><a asp-controller="Invoices" asp-action="Index" class="text-decoration-none text-muted">Invoices & Billing</a></li>
-                        <li class="mb-2"><a asp-controller="Notifications" asp-action="Index" class="text-decoration-none text-muted">Notifications</a></li>
+                        @if (User.IsInRole(ClinicRoles.Admin))
+                        {
+                            <li class="mb-2"><a asp-controller="Invoices" asp-action="Index" class="text-decoration-none">Invoices & Billing</a></li>
+                        }
+                        else if (User.IsInRole(ClinicRoles.Patient))
+                        {
+                            <li class="mb-2"><a asp-controller="Invoices" asp-action="My" class="text-decoration-none">My invoices</a></li>
+                        }
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="mb-2"><a asp-controller="Notifications" asp-action="Index" class="text-decoration-none">Notifications</a></li>
+                        }
                         <li class="mb-2"><a asp-controller="Home" asp-action="Services" class="text-decoration-none text-muted">Services</a></li>
                         <li class="mb-2"><a asp-controller="Home" asp-action="About" class="text-decoration-none text-muted">About Us</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-4 col-md-12 footer-contact">
                     <h4>Contact Us</h4>
-                    <p>Cairo Medical Center, Tahrir Square, Cairo, Egypt</p>
-                    <p class="mt-2"><strong>Phone:</strong> +20 100 000 0000</p>
-                    <p><strong>Emergency:</strong> 123 / +20 100 911 0000</p>
-                    <p><strong>Email:</strong> care@arabclinic.com</p>
+                    <p>@clinicSettings.Address</p>
+                    <p class="mt-2"><strong>Phone:</strong> <a href="tel:@clinicSettings.Phone">@clinicSettings.Phone</a></p>
+                    <p><strong>Hours:</strong> @clinicSettings.OpeningHours</p>
+                    <p><strong>Email:</strong> @clinicSettings.ContactEmail</p>
                 </div>
             </div>
         </div>
         <div class="container copyright text-center py-4 border-top">
-            <p class="mb-1">&copy; @DateTime.UtcNow.Year <strong>ArabClinic</strong>. All Rights Reserved.</p>
+            <p class="mb-1">&copy; @DateTime.UtcNow.Year <strong>@clinicSettings.ClinicName</strong>. All Rights Reserved.</p>
             <div class="text-muted small">Modern Healthcare Management System</div>
             <form asp-controller="Culture" asp-action="Set" method="post" class="mt-2">
                 <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
@@ -158,6 +174,24 @@
     <script src="~/assets/vendor/purecounter/purecounter_vanilla.js"></script>
     <script src="~/assets/vendor/swiper/swiper-bundle.min.js"></script>
     <script src="~/assets/js/main.js" asp-append-version="true"></script>
+    @if (isArabic) { <script src="~/assets/js/ar-localization.js" asp-append-version="true"></script><script src="~/assets/js/ar-localization-extended.js" asp-append-version="true"></script> }
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const saved = localStorage.getItem("arabclinic-theme");
+            const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            const apply = theme => {
+                root.dataset.theme = theme;
+                document.querySelectorAll(".theme-toggle i").forEach(icon => icon.className = theme === "dark" ? "bi bi-sun" : "bi bi-moon-stars");
+            };
+            apply(saved || preferred);
+            document.querySelectorAll(".theme-toggle").forEach(button => button.addEventListener("click", () => {
+                const next = root.dataset.theme === "dark" ? "light" : "dark";
+                localStorage.setItem("arabclinic-theme", next);
+                apply(next);
+            }));
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

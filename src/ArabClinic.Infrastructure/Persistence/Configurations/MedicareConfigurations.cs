@@ -1,4 +1,5 @@
 using ArabClinic.Domain.Appointments;
+using ArabClinic.Domain.Common;
 using ArabClinic.Domain.Doctors;
 using ArabClinic.Domain.Invoices;
 using ArabClinic.Domain.MedicalRecords;
@@ -273,6 +274,9 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.PaymentMethod).HasMaxLength(50).IsRequired();
         builder.Property(p => p.PaymentStatus).HasMaxLength(50).IsRequired();
         builder.Property(p => p.TransactionReference).HasMaxLength(100);
+        builder.HasIndex(p => p.TransactionReference)
+            .IsUnique()
+            .HasFilter("[TransactionReference] IS NOT NULL");
     }
 }
 
@@ -311,4 +315,25 @@ internal sealed class NotificationDeliveryLogConfiguration : IEntityTypeConfigur
         builder.Property(l => l.ProviderMessageId).HasMaxLength(200);
         builder.Property(l => l.ErrorMessage).HasMaxLength(1000);
     }
+}
+
+internal sealed class DepartmentConfiguration : IEntityTypeConfiguration<Department>
+{
+    public void Configure(EntityTypeBuilder<Department> builder)
+    {
+        builder.HasKey(x => x.DepartmentId); builder.Property(x => x.Name).HasMaxLength(120).IsRequired(); builder.HasIndex(x => x.Name).IsUnique(); builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.HasMany(x => x.Specializations).WithOne(x => x.Department).HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
+{
+    public void Configure(EntityTypeBuilder<AuditLog> builder) { builder.HasKey(x => x.AuditLogId); builder.Property(x => x.Action).HasMaxLength(100).IsRequired(); builder.Property(x => x.EntityType).HasMaxLength(100).IsRequired(); builder.Property(x => x.EntityId).HasMaxLength(100); builder.Property(x => x.IpAddress).HasMaxLength(64); builder.HasIndex(x => x.CreatedAt); }
+}
+internal sealed class ContactSubmissionConfiguration : IEntityTypeConfiguration<ContactSubmission>
+{
+    public void Configure(EntityTypeBuilder<ContactSubmission> builder) { builder.HasKey(x => x.ContactSubmissionId); builder.Property(x => x.Name).HasMaxLength(200).IsRequired(); builder.Property(x => x.Email).HasMaxLength(256).IsRequired(); builder.Property(x => x.Subject).HasMaxLength(200).IsRequired(); builder.Property(x => x.Message).HasMaxLength(4000).IsRequired(); builder.Property(x => x.Status).HasMaxLength(30).IsRequired(); }
+}
+internal sealed class DoctorProfileChangeRequestConfiguration : IEntityTypeConfiguration<DoctorProfileChangeRequest>
+{
+    public void Configure(EntityTypeBuilder<DoctorProfileChangeRequest> builder) { builder.HasKey(x => x.DoctorProfileChangeRequestId); builder.Property(x => x.DoctorId).HasMaxLength(450).IsRequired(); builder.Property(x => x.RequestedConsultationFee).HasColumnType("decimal(18,2)"); builder.Property(x => x.Status).HasMaxLength(30).IsRequired(); builder.HasIndex(x => new { x.DoctorId, x.Status }); }
 }

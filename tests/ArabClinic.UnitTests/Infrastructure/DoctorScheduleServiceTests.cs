@@ -57,6 +57,29 @@ public sealed class DoctorScheduleServiceTests
             new DoctorLeaveEntry(DateTime.UtcNow, DateTime.UtcNow.AddHours(-1), null)])));
     }
 
+    [Fact]
+    public async Task UpdateStoresCairoLeaveAsUtcAndReturnsItAsCairoLocalTime()
+    {
+        await using var db = CreateDb();
+        db.Doctors.Add(new Doctor { DoctorId = "doctor-1", Location = "Room 1" });
+        await db.SaveChangesAsync();
+        var service = new DoctorScheduleService(db);
+        var cairoStart = new DateTime(2027, 1, 4, 9, 0, 0, DateTimeKind.Unspecified);
+
+        Assert.True(await service.UpdateAsync("doctor-1", new DoctorScheduleManagement([], [
+            new DoctorLeaveEntry(cairoStart, cairoStart.AddHours(4), "Vacation")])));
+
+        var stored = await db.DoctorDaysOff.AsNoTracking().SingleAsync();
+        var expectedUtc = TimeZoneInfo.ConvertTimeToUtc(
+            cairoStart, TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"));
+        Assert.Equal(expectedUtc, stored.StartDateTime);
+
+        var displayed = await service.GetAsync("doctor-1");
+        Assert.NotNull(displayed);
+        Assert.Equal(cairoStart, displayed.DaysOff[0].StartDateTime);
+        Assert.Equal(DateTimeKind.Unspecified, displayed.DaysOff[0].StartDateTime.Kind);
+    }
+
     private static ArabClinicDbContext CreateDb() => new(new DbContextOptionsBuilder<ArabClinicDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 }
