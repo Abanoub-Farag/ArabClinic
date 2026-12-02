@@ -75,7 +75,6 @@ Dependencies point inward: `Web -> Application/Infrastructure`,
 - Search, sorting, filtering, and pagination
 - Persistent Data Protection key storage
 - Live and database-readiness health checks
-- Chromium end-to-end journeys for public UI, RTL, accessibility, and authorization redirects
 - Database migrations and seeding
 - Initial Admin account seeding
 - Docker and SQL Server configuration
@@ -94,7 +93,7 @@ configuration:
 - Production SQL Server, Data Protection storage, medical-document storage,
   public URL, FTP credentials, and monitoring/alerting destination.
 
-The CI workflow builds, audits, tests, runs Chromium journeys, publishes,
+The CI workflow builds, audits, runs the automated test suite, publishes,
 deploys, and verifies readiness. A live rollback drill still requires access to
 the production host and its retained previous deployment package.
 

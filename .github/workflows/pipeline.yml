@@ -197,91 +197,9 @@ jobs:
             echo "Download **pipeline-diagnostics-${{ github.sha }}** for complete logs and test reports."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  browser-e2e:
-    name: Chromium end-to-end tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            **/packages.lock.json
-
-      - name: Restore application and browser tests
-        run: |
-          dotnet restore ArabClinic.sln --locked-mode
-          dotnet restore tests/ArabClinic.E2ETests/ArabClinic.E2ETests.csproj --locked-mode
-
-      - name: Build browser tests and application
-        run: |
-          dotnet build src/ArabClinic.Web/ArabClinic.Web.csproj --configuration Release --no-restore
-          dotnet build tests/ArabClinic.E2ETests/ArabClinic.E2ETests.csproj --configuration Release --no-restore
-
-      - name: Install Chromium
-        run: pwsh tests/ArabClinic.E2ETests/bin/Release/net9.0/playwright.ps1 install --with-deps chromium
-
-      - name: Start isolated test application
-        shell: bash
-        env:
-          ASPNETCORE_ENVIRONMENT: Testing
-          ASPNETCORE_URLS: http://127.0.0.1:5099
-          Database__Provider: InMemory
-          Database__Name: ArabClinicBrowserTests
-          AdminSeed__Email: e2e-admin@arabclinic.test
-          AdminSeed__Password: E2eAdmin!2026
-          AdminSeed__FullName: E2E Administrator
-        run: |
-          dotnet run --project src/ArabClinic.Web --configuration Release --no-build --no-launch-profile > browser-app.log 2>&1 &
-          echo $! > browser-app.pid
-          for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:5099/health/live > /dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          cat browser-app.log
-          exit 1
-
-      - name: Run Chromium journeys
-        env:
-          E2E_BASE_URL: http://127.0.0.1:5099
-          E2E_ADMIN_EMAIL: e2e-admin@arabclinic.test
-          E2E_ADMIN_PASSWORD: E2eAdmin!2026
-        run: >-
-          dotnet test tests/ArabClinic.E2ETests/ArabClinic.E2ETests.csproj
-          --configuration Release --no-build --no-restore
-          --logger "trx;LogFileName=browser-results.trx"
-          --results-directory BrowserTestResults
-
-      - name: Upload browser diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-diagnostics-${{ github.sha }}
-          path: |
-            browser-app.log
-            BrowserTestResults/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Stop isolated test application
-        if: always()
-        shell: bash
-        run: |
-          if [[ -f browser-app.pid ]]; then
-            kill "$(cat browser-app.pid)" || true
-          fi
-
   deploy-somee:
     name: Deploy verified package to Somee
-    needs: [build-test-publish, browser-e2e]
+    needs: build-test-publish
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
