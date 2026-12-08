@@ -51,7 +51,10 @@ public static class DependencyInjection
         services.AddScoped<IMedicalVisitWriteService, MedicalVisitWriteService>();
         services.AddScoped<IBillingService, BillingService>();
         services.AddHttpClient("payments");
-        services.AddScoped<IOnlinePaymentGateway, HttpOnlinePaymentGateway>();
+        if (string.Equals(configuration["Payments:Provider"], "Mock", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<IOnlinePaymentGateway, MockOnlinePaymentGateway>();
+        else
+            services.AddScoped<IOnlinePaymentGateway, HttpOnlinePaymentGateway>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddHttpClient("sms");
         services.AddScoped<INotificationChannelSender, NotificationChannelSender>();
@@ -62,7 +65,10 @@ public static class DependencyInjection
             client.BaseAddress = new Uri("https://api.brevo.com/v3/");
             client.Timeout = TimeSpan.FromSeconds(15);
         });
-        services.AddScoped<IAccountMessageSender, BrevoAccountMessageSender>();
+        if (string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<IAccountMessageSender, SmtpAccountMessageSender>();
+        else
+            services.AddScoped<IAccountMessageSender, BrevoAccountMessageSender>();
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);

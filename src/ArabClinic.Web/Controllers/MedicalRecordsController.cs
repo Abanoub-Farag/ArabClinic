@@ -22,6 +22,13 @@ public sealed class MedicalRecordsController(
     IPatientService patientService,
     IDoctorService doctorService) : Controller
 {
+    public IActionResult Index()
+    {
+        // Medical records are opened from the appointment/patient context. Keep
+        // creation as an explicit clinical action instead of the section landing page.
+        return RedirectToAction("Index", "Appointments");
+    }
+
     public async Task<IActionResult> VisitDetails(int id, CancellationToken cancellationToken)
     {
         var visit = await medicalVisitReadService.GetByIdAsync(id, cancellationToken);

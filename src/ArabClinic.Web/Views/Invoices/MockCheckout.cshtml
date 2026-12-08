@@ -1,0 +1,23 @@
+@model InvoiceDetailsDto
+@{ ViewData["Title"] = "Mock payment"; }
+<div class="container py-4">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mx-auto" style="max-width: 620px">
+        <div class="text-center mb-4">
+            <span class="badge bg-warning-subtle text-warning-emphasis mb-3">Development simulator</span>
+            <h1 class="h3">Confirm mock payment</h1>
+            <p class="text-muted mb-0">No card is charged and no external payment provider is contacted.</p>
+        </div>
+        <dl class="row border rounded-3 p-3">
+            <dt class="col-6">Invoice</dt><dd class="col-6 text-end">#@Model.InvoiceId</dd>
+            <dt class="col-6">Amount</dt><dd class="col-6 text-end fw-bold">@ViewBag.Amount @ViewBag.Currency</dd>
+            <dt class="col-6">Reference</dt><dd class="col-6 text-end text-break"><code>@ViewBag.Reference</code></dd>
+        </dl>
+        <form asp-action="CompleteMockCheckout" method="post">
+            <input type="hidden" name="invoiceId" value="@Model.InvoiceId" />
+            <input type="hidden" name="amount" value="@ViewBag.Amount" />
+            <input type="hidden" name="reference" value="@ViewBag.Reference" />
+            <button class="btn btn-primary btn-lg w-100 rounded-pill">Simulate successful payment</button>
+        </form>
+        <a asp-action="Details" asp-route-id="@Model.InvoiceId" class="btn btn-link mt-2">Cancel and return to invoice</a>
+    </div>
+</div>

@@ -225,6 +225,9 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
           DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
+          BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
           FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL || 'ftp' }}
           FTP_PORT: ${{ vars.FTP_PORT || '21' }}
         run: |
@@ -236,6 +239,9 @@ jobs:
           [[ -n "$FTP_PASSWORD" ]] || fail "Missing repository secret FTP_PASSWORD."
           [[ -n "$FTP_SERVER_DIR" ]] || fail "Missing repository secret FTP_SERVER_DIR."
           [[ -n "$DB_CONNECTION_STRING" ]] || fail "Missing repository secret DB_CONNECTION_STRING."
+          [[ -n "$EMAIL_FROM" ]] || fail "Missing repository secret EMAIL_FROM."
+          [[ -n "$BREVO_SMTP_LOGIN" ]] || fail "Missing repository secret BREVO_SMTP_LOGIN."
+          [[ -n "$BREVO_SMTP_KEY" ]] || fail "Missing repository secret BREVO_SMTP_KEY."
           [[ "$FTP_PROTOCOL" =~ ^(ftp|ftps-explicit|ftps-implicit)$ ]] || \
             fail "FTP_PROTOCOL must be ftp, ftps-explicit, or ftps-implicit."
           [[ "$FTP_PORT" =~ ^[0-9]+$ ]] || fail "FTP_PORT must be numeric."
@@ -253,16 +259,42 @@ jobs:
         shell: bash
         env:
           DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_FROM_NAME: ${{ vars.EMAIL_FROM_NAME || 'ArabClinic' }}
+          BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
+          BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
         run: |
           set -Eeuo pipefail
           set +x
           trap 'echo "::error title=Production configuration failed::Could not create appsettings.Production.json from DB_CONNECTION_STRING."' ERR
           umask 077
-          jq --null-input --arg connectionString "$DB_CONNECTION_STRING" \
-            '{ConnectionStrings: {ArabClinic: $connectionString}}' \
+          jq --null-input \
+            --arg connectionString "$DB_CONNECTION_STRING" \
+            --arg emailFrom "$EMAIL_FROM" \
+            --arg emailFromName "$EMAIL_FROM_NAME" \
+            --arg smtpLogin "$BREVO_SMTP_LOGIN" \
+            --arg smtpKey "$BREVO_SMTP_KEY" \
+            '{
+              ConnectionStrings: {ArabClinic: $connectionString},
+              Email: {
+                Provider: "Smtp",
+                From: $emailFrom,
+                FromName: $emailFromName,
+                Smtp: {
+                  Host: "smtp-relay.brevo.com",
+                  Port: 587,
+                  EnableSsl: true,
+                  Username: $smtpLogin,
+                  Password: $smtpKey
+                }
+              }
+            }' \
             > "$PUBLISH_DIR/appsettings.Production.json"
           jq --exit-status \
-            '.ConnectionStrings.ArabClinic | type == "string" and length > 0' \
+            '(.ConnectionStrings.ArabClinic | type == "string" and length > 0) and
+             (.Email.From | type == "string" and length > 0) and
+             (.Email.Smtp.Username | type == "string" and length > 0) and
+             (.Email.Smtp.Password | type == "string" and length > 0)' \
             "$PUBLISH_DIR/appsettings.Production.json" > /dev/null
           echo "Created production configuration without printing secret values."
 

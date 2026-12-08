@@ -89,9 +89,9 @@ public sealed class AccountController(
 
     [AllowAnonymous]
     [HttpGet]
-    public IActionResult Login()
+    public IActionResult Login(string? returnUrl = null)
     {
-        return View();
+        return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
     [AllowAnonymous]
@@ -119,6 +119,11 @@ public sealed class AccountController(
             }
 
             return View(model);
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+        {
+            return LocalRedirect(model.ReturnUrl);
         }
 
         return RedirectToAction("Index", "Dashboard");

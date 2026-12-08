@@ -101,6 +101,36 @@ public sealed class InvoicesController(
         return Redirect(result.CheckoutUrl);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> MockCheckout(int invoiceId, decimal amount, string currency, string reference, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(configuration["Payments:Provider"], "Mock", StringComparison.OrdinalIgnoreCase)) return NotFound();
+        var invoice = await billingService.GetByIdAsync(invoiceId, cancellationToken);
+        if (invoice is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!User.IsInRole(ClinicRoles.Admin) && invoice.PatientId.ToString() != userId) return Forbid();
+        ViewBag.Currency = currency;
+        ViewBag.Reference = reference;
+        ViewBag.Amount = Math.Min(amount, invoice.RemainingBalance);
+        return View(invoice);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteMockCheckout(int invoiceId, decimal amount, string reference, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(configuration["Payments:Provider"], "Mock", StringComparison.OrdinalIgnoreCase)) return NotFound();
+        var invoice = await billingService.GetByIdAsync(invoiceId, cancellationToken);
+        if (invoice is null) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!User.IsInRole(ClinicRoles.Admin) && invoice.PatientId.ToString() != userId) return Forbid();
+        var safeAmount = Math.Min(amount, invoice.RemainingBalance);
+        var result = await billingService.RecordPaymentAsync(new(invoiceId, safeAmount, "Mock online", reference), cancellationToken);
+        TempData[result.Success ? "PaymentSuccess" : "PaymentError"] = result.Success
+            ? "Mock online payment completed successfully."
+            : result.ErrorMessage;
+        return RedirectToAction(nameof(Details), new { id = invoiceId });
+    }
+
     [AllowAnonymous, HttpPost, IgnoreAntiforgeryToken]
     public async Task<IActionResult> Webhook(CancellationToken cancellationToken)
     {

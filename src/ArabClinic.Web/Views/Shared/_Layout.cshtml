@@ -1,13 +1,18 @@
 @using ArabClinic.Domain.Users
 @using System.Globalization
 @using ArabClinic.Application.ClinicSettings
+@using ArabClinic.Application.Notifications
+@using System.Security.Claims
 @inject IClinicSettingsService ClinicSettingsService
+@inject INotificationService NotificationService
 @{
     var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     string T(string english, string arabic) => isArabic ? arabic : english;
     var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var notificationUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var unreadNotifications = string.IsNullOrWhiteSpace(notificationUserId) ? 0 : await NotificationService.GetUnreadCountAsync(notificationUserId, Context.RequestAborted);
     string NavActive(string controller, params string[] actions) => currentController == controller && (actions.Length == 0 || actions.Contains(currentAction)) ? "active" : string.Empty;
 }
 <!DOCTYPE html>
@@ -43,7 +48,7 @@
                     <span><i class="bi bi-clock me-1"></i> @clinicSettings.OpeningHours</span>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <a asp-controller="Notifications" asp-action="Index" class="text-white text-decoration-none"><i class="bi bi-bell-fill"></i> @T("Notifications", "الإشعارات")</a>
+                        <a asp-controller="Notifications" asp-action="Index" class="text-white text-decoration-none position-relative"><i class="bi bi-bell-fill"></i> @T("Notifications", "الإشعارات") @if (unreadNotifications > 0) { <span class="badge rounded-pill bg-danger">@(unreadNotifications > 99 ? "99+" : unreadNotifications)</span> }</a>
                     }
                     <form asp-controller="Culture" asp-action="Set" method="post" class="d-flex align-items-center m-0">
                         <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />

@@ -150,3 +150,29 @@
   });
 
 })();
+
+// Add an accessible visibility control to every password input, including
+// fields rendered by admin forms and validation partials.
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    if (input.parentElement?.classList.contains('password-input-group')) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'password-input-group';
+    input.parentNode.insertBefore(wrapper, input);
+    wrapper.appendChild(input);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'password-toggle';
+    button.setAttribute('aria-label', 'Show password');
+    button.setAttribute('aria-pressed', 'false');
+    button.innerHTML = '<i class="bi bi-eye" aria-hidden="true"></i>';
+    button.addEventListener('click', () => {
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      button.innerHTML = `<i class="bi ${reveal ? 'bi-eye-slash' : 'bi-eye'}" aria-hidden="true"></i>`;
+    });
+    wrapper.appendChild(button);
+  });
+});

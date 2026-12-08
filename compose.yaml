@@ -22,6 +22,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ArabClinic: Server=db,1433;Database=MediCare;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Copy .env.example to .env and set MSSQL_SA_PASSWORD};Encrypt=False;TrustServerCertificate=True
+      Email__From: ${EMAIL_FROM:-}
+      Email__FromName: ${EMAIL_FROM_NAME:-ArabClinic}
+      Email__Provider: Smtp
+      Email__Smtp__Host: smtp-relay.brevo.com
+      Email__Smtp__Port: 587
+      Email__Smtp__EnableSsl: "true"
+      Email__Smtp__Username: ${BREVO_SMTP_LOGIN:-}
+      Email__Smtp__Password: ${BREVO_SMTP_KEY:-}
     depends_on:
       db:
         condition: service_healthy
