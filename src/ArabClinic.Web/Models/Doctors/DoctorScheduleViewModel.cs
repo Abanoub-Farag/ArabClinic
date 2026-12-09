@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using ArabClinic.Domain.Doctors;
+
 namespace ArabClinic.Web.Models.Doctors;
 
 public sealed class DoctorScheduleViewModel : IValidatableObject
@@ -15,11 +17,12 @@ public sealed class DoctorScheduleViewModel : IValidatableObject
             if (!item.DayOfWeek.HasValue || !item.StartTime.HasValue || !item.EndTime.HasValue || item.EndTime <= item.StartTime)
                 yield return new ValidationResult("Complete each working-hours row and make the end time later than the start time.", [nameof(Schedules)]);
         }
-        foreach (var group in schedules.Where(item => item.DayOfWeek.HasValue && item.StartTime.HasValue && item.EndTime.HasValue).GroupBy(item => item.DayOfWeek))
+        var completed = schedules
+            .Where(item => item.DayOfWeek.HasValue && item.StartTime.HasValue && item.EndTime.HasValue)
+            .Select(item => (item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value, item.WeekPattern));
+        if (DoctorScheduleRules.HasOverlappingIntervals(completed))
         {
-            var ordered = group.OrderBy(item => item.StartTime).ToArray();
-            if (ordered.Zip(ordered.Skip(1), (first, next) => first.EndTime > next.StartTime).Any(overlap => overlap))
-                yield return new ValidationResult("Working-hour ranges cannot overlap on the same day.", [nameof(Schedules)]);
+            yield return new ValidationResult("Working-hour ranges cannot overlap on the same day.", [nameof(Schedules)]);
         }
 
         foreach (var item in DaysOff)
@@ -36,6 +39,7 @@ public sealed class DoctorScheduleRowViewModel
     public DayOfWeek? DayOfWeek { get; set; }
     public TimeSpan? StartTime { get; set; }
     public TimeSpan? EndTime { get; set; }
+    public ScheduleWeekPattern WeekPattern { get; set; } = ScheduleWeekPattern.EveryWeek;
 }
 
 public sealed class DoctorLeaveRowViewModel

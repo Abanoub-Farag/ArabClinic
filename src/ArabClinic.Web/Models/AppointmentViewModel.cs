@@ -1,4 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+
+using ArabClinic.Domain.Common;
 
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -41,6 +44,8 @@ public sealed class AppointmentViewModel
     public List<SelectListItem> DoctorOptions { get; set; } = [];
     public List<SelectListItem> DepartmentOptions { get; set; } = [];
     public List<SelectListItem> PatientOptions { get; set; } = [];
+
+    public string MinDateValue { get; set; } = ClinicTime.TodayInCairo().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
 public sealed class RescheduleAppointmentViewModel
@@ -54,4 +59,6 @@ public sealed class RescheduleAppointmentViewModel
 
     [Required]
     public TimeSpan? Time { get; set; }
+
+    public string MinDateValue { get; set; } = ClinicTime.TodayInCairo().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

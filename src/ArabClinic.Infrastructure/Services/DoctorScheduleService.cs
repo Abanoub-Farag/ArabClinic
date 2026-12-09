@@ -1,4 +1,5 @@
 using ArabClinic.Application.Doctors;
+using ArabClinic.Domain.Doctors;
 using ArabClinic.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
             .SingleOrDefaultAsync(item => item.DoctorId == doctorId, cancellationToken);
         return doctor is null ? null : new DoctorScheduleManagement(
             doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
-                .Select(item => new DoctorScheduleEntry(item.DayOfWeek, item.StartTime, item.EndTime)).ToArray(),
+                .Select(item => new DoctorScheduleEntry(item.DayOfWeek, item.StartTime, item.EndTime, item.WeekPattern)).ToArray(),
             doctor.DaysOff.OrderBy(item => item.StartDateTime)
                 .Select(item => new DoctorLeaveEntry(
                     ClinicTime.StoredUtcToCairoLocal(item.StartDateTime),
@@ -27,11 +28,11 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
     {
         ArgumentNullException.ThrowIfNull(schedule);
         if (schedule.Schedules is null || schedule.DaysOff is null ||
-            schedule.Schedules.Any(item => !Enum.IsDefined(item.DayOfWeek) || item.StartTime < TimeSpan.Zero ||
-                item.StartTime >= TimeSpan.FromDays(1) || item.EndTime > TimeSpan.FromDays(1) || item.EndTime <= item.StartTime) ||
-            schedule.Schedules.GroupBy(item => item.DayOfWeek).Any(group =>
-                group.OrderBy(item => item.StartTime).Zip(group.OrderBy(item => item.StartTime).Skip(1),
-                    (first, next) => first.EndTime > next.StartTime).Any(overlap => overlap)) ||
+            schedule.Schedules.Any(item => !Enum.IsDefined(item.DayOfWeek) || !Enum.IsDefined(item.WeekPattern) ||
+                item.StartTime < TimeSpan.Zero || item.StartTime >= TimeSpan.FromDays(1) ||
+                item.EndTime > TimeSpan.FromDays(1) || item.EndTime <= item.StartTime) ||
+            DoctorScheduleRules.HasOverlappingIntervals(
+                schedule.Schedules.Select(item => (item.DayOfWeek, item.StartTime, item.EndTime, item.WeekPattern))) ||
             schedule.DaysOff.Any(item => item.EndDateTime <= item.StartDateTime || item.Reason?.Length > 500))
         {
             return false;
@@ -58,7 +59,9 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
                 DateTime.SpecifyKind(appointment.StartDateTime, DateTimeKind.Utc), cairo);
             var localEnd = TimeZoneInfo.ConvertTimeFromUtc(
                 DateTime.SpecifyKind(appointment.EndDateTime, DateTimeKind.Utc), cairo);
-            var outsideNewHours = !schedule.Schedules.Any(item => item.DayOfWeek == localStart.DayOfWeek
+            var appointmentDate = DateOnly.FromDateTime(localStart);
+            var outsideNewHours = !schedule.Schedules.Any(item =>
+                DoctorScheduleRules.AppliesTo(item.WeekPattern, item.DayOfWeek, appointmentDate)
                 && localStart.TimeOfDay >= item.StartTime && localEnd.TimeOfDay <= item.EndTime);
             var coveredByLeave = schedule.DaysOff.Any(item =>
             {
@@ -77,7 +80,8 @@ public sealed class DoctorScheduleService(ArabClinicDbContext dbContext) : IDoct
                 DoctorId = doctor.DoctorId,
                 DayOfWeek = item.DayOfWeek,
                 StartTime = item.StartTime,
-                EndTime = item.EndTime
+                EndTime = item.EndTime,
+                WeekPattern = item.WeekPattern
             });
         }
 

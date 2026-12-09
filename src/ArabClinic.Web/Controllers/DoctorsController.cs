@@ -56,7 +56,7 @@ public sealed class DoctorsController(
         return View(new DoctorScheduleViewModel
         {
             Schedules = schedule.Schedules.Select(item => new DoctorScheduleRowViewModel
-            { DayOfWeek = item.DayOfWeek, StartTime = item.StartTime, EndTime = item.EndTime }).ToList(),
+            { DayOfWeek = item.DayOfWeek, StartTime = item.StartTime, EndTime = item.EndTime, WeekPattern = item.WeekPattern }).ToList(),
             DaysOff = schedule.DaysOff.Select(item => new DoctorLeaveRowViewModel
             { StartDateTime = item.StartDateTime, EndDateTime = item.EndDateTime, Reason = item.Reason }).ToList()
         });
@@ -72,7 +72,7 @@ public sealed class DoctorsController(
         if (string.IsNullOrEmpty(doctorId)) return Challenge();
         var schedule = new DoctorScheduleManagement(
             model.Schedules.Where(item => item.DayOfWeek.HasValue && item.StartTime.HasValue && item.EndTime.HasValue)
-                .Select(item => new DoctorScheduleEntry(item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value)).ToArray(),
+                .Select(item => new DoctorScheduleEntry(item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value, item.WeekPattern)).ToArray(),
             model.DaysOff.Where(item => item.StartDateTime.HasValue && item.EndDateTime.HasValue)
                 .Select(item => new DoctorLeaveEntry(item.StartDateTime!.Value, item.EndDateTime!.Value, item.Reason)).ToArray());
         if (!await scheduleService.UpdateAsync(doctorId, schedule, cancellationToken))

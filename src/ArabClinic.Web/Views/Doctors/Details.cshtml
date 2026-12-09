@@ -16,7 +16,7 @@
     <div class="row g-4">
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden p-3 text-center">
-                <img src="~/assets/img/health/staff-1.webp" class="img-fluid rounded-4 mb-3" alt="@Model.FullName" />
+                <img src="@Url.Content(DoctorImageHelper.GetPortraitPath(Model))" class="img-fluid rounded-4 mb-3" alt="@Model.FullName" />
                 <h3 class="fw-bold mb-1">@Model.FullName</h3>
                 <span class="badge bg-primary-subtle text-primary fs-6 py-2 px-3 rounded-pill mb-3">
                     @Model.SpecializationName
@@ -60,16 +60,32 @@
                                     <th>Day of Week</th>
                                     <th>Start Time</th>
                                     <th>End Time</th>
+                                    <th>Schedule</th>
                                     <th>Clinic Room</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var s in Model.Schedules.OrderBy(x => x.DayOfWeek))
+                                @foreach (var s in Model.Schedules.OrderBy(x => x.DayOfWeek).ThenBy(x => x.StartTime))
                                 {
+                                    var shiftLabel = s.StartTime < TimeSpan.FromHours(13) && s.EndTime <= TimeSpan.FromHours(13)
+                                        ? "Morning"
+                                        : s.StartTime >= TimeSpan.FromHours(13)
+                                            ? "Evening"
+                                            : "Full day";
+                                    var weekLabel = s.WeekPattern switch
+                                    {
+                                        ScheduleWeekPattern.EvenWeeks => "Alternating (Week A)",
+                                        ScheduleWeekPattern.OddWeeks => "Alternating (Week B)",
+                                        _ => "Every week"
+                                    };
                                     <tr>
                                         <td class="fw-semibold">@s.DayOfWeek</td>
                                         <td>@DateTime.Today.Add(s.StartTime).ToString("hh:mm tt")</td>
                                         <td>@DateTime.Today.Add(s.EndTime).ToString("hh:mm tt")</td>
+                                        <td>
+                                            <span class="badge bg-primary-subtle text-primary">@shiftLabel</span>
+                                            <span class="badge @(s.WeekPattern == ScheduleWeekPattern.EveryWeek ? "bg-light text-dark border" : "bg-info-subtle text-info-emphasis") ms-1">@weekLabel</span>
+                                        </td>
                                         <td><span class="badge bg-light text-dark border">@Model.Location</span></td>
                                     </tr>
                                 }

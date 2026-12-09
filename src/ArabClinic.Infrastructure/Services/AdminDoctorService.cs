@@ -21,7 +21,7 @@ public sealed class AdminDoctorService(UserManager<ApplicationUser> userManager,
         return items.Select(item => new DoctorDto(item.DoctorId, item.User?.FullName ?? "Doctor", item.User?.Email ?? "",
             item.User?.PhoneNumber, item.SpecializationId, item.Specialization?.Name ?? "General", item.ConsultationFee,
             item.Location, item.IsApproved, item.SlotDurationMinutes,
-            item.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime)).ToList(),
+            item.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime, s.WeekPattern)).ToList(),
             item.DaysOff.Select(d => new DoctorDayOffDto(d.DayOffId, d.StartDateTime, d.EndDateTime, d.Reason)).ToList())).ToList();
     }
 

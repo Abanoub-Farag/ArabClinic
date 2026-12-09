@@ -1,4 +1,5 @@
 using ArabClinic.Application.Doctors;
+using ArabClinic.Domain.Doctors;
 using ArabClinic.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -61,11 +62,14 @@ public sealed class DoctorService(ArabClinicDbContext dbContext) : IDoctorServic
         if (request.AvailableDate.HasValue)
         {
             var date = request.AvailableDate.Value;
+            var activePattern = DoctorScheduleRules.GetWeekPattern(date);
             var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
             var localStart = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
             var utcStart = TimeZoneInfo.ConvertTimeToUtc(localStart, cairo);
             var utcEnd = TimeZoneInfo.ConvertTimeToUtc(localStart.AddDays(1), cairo);
-            query = query.Where(item => item.Schedules.Any(schedule => schedule.DayOfWeek == date.DayOfWeek)
+            query = query.Where(item => item.Schedules.Any(schedule =>
+                    schedule.DayOfWeek == date.DayOfWeek
+                    && (schedule.WeekPattern == ScheduleWeekPattern.EveryWeek || schedule.WeekPattern == activePattern))
                 && !item.DaysOff.Any(dayOff => utcStart < dayOff.EndDateTime && utcEnd > dayOff.StartDateTime));
         }
         query = request.Sort switch
@@ -94,6 +98,6 @@ public sealed class DoctorService(ArabClinicDbContext dbContext) : IDoctorServic
             d.Location,
             d.IsApproved,
             d.SlotDurationMinutes,
-            d.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime)).ToList(),
+            d.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime, s.WeekPattern)).ToList(),
             d.DaysOff.Select(o => new DoctorDayOffDto(o.DayOffId, o.StartDateTime, o.EndDateTime, o.Reason)).ToList());
 }

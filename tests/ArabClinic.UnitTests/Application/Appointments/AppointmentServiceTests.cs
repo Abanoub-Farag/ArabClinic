@@ -1,5 +1,6 @@
 using ArabClinic.Application.Appointments;
 using ArabClinic.Domain.Appointments;
+using ArabClinic.Domain.Common;
 using ArabClinic.Domain.Doctors;
 using ArabClinic.Domain.Patients;
 using ArabClinic.Domain.Specializations;
@@ -256,6 +257,92 @@ public sealed class AppointmentServiceTests
         Assert.Equal(550, appInDb.Invoice.TotalAmount);
         Assert.Equal("Unpaid", appInDb.Invoice.Status);
         Assert.Single(appInDb.StatusHistories);
+    }
+
+    [Fact]
+    public async Task BookAppointmentRejectsPastDay()
+    {
+        using var db = CreateDbContext();
+        var cairoToday = new DateOnly(2026, 12, 9);
+        var nowUtc = new DateTimeOffset(ClinicTime.CairoDateAndTimeToUtc(cairoToday, new TimeOnly(10, 0)), TimeSpan.Zero);
+        var doctorUser = new ApplicationUser { Id = "doc-past-day", FullName = "Dr. Past Day", Email = "pastday@test.com" };
+        var doctor = new Doctor { DoctorId = doctorUser.Id, User = doctorUser, IsApproved = true, Location = "Room 1", SlotDurationMinutes = 30 };
+        doctor.Schedules.Add(new DoctorSchedule
+        {
+            DayOfWeek = cairoToday.AddDays(-1).DayOfWeek,
+            StartTime = TimeSpan.FromHours(9),
+            EndTime = TimeSpan.FromHours(17)
+        });
+        db.Doctors.Add(doctor);
+        await db.SaveChangesAsync();
+
+        var service = new AppointmentService(db, new FixedTimeProvider(nowUtc));
+        var yesterdayStartUtc = ClinicTime.CairoDateAndTimeToUtc(cairoToday.AddDays(-1), new TimeOnly(11, 0));
+
+        var result = await service.BookAppointmentAsync(new BookAppointmentRequest(
+            null, "Guest", "guest@test.com", "+201000000000", doctor.DoctorId, yesterdayStartUtc, null, null));
+
+        Assert.False(result.Success);
+        Assert.Contains("already passed", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BookAppointmentRejectsPastTimeOnSameDayAndAllowsUpcomingSlotOnSameDay()
+    {
+        using var db = CreateDbContext();
+        var cairoToday = new DateOnly(2026, 12, 9);
+        var nowUtc = new DateTimeOffset(ClinicTime.CairoDateAndTimeToUtc(cairoToday, new TimeOnly(10, 15)), TimeSpan.Zero);
+        var doctorUser = new ApplicationUser { Id = "doc-same-day", FullName = "Dr. Same Day", Email = "sameday@test.com" };
+        var doctor = new Doctor { DoctorId = doctorUser.Id, User = doctorUser, IsApproved = true, Location = "Room 1", SlotDurationMinutes = 30 };
+        doctor.Schedules.Add(new DoctorSchedule
+        {
+            DayOfWeek = cairoToday.DayOfWeek,
+            StartTime = TimeSpan.FromHours(9),
+            EndTime = TimeSpan.FromHours(17)
+        });
+        db.Doctors.Add(doctor);
+        await db.SaveChangesAsync();
+
+        var service = new AppointmentService(db, new FixedTimeProvider(nowUtc));
+        var passedSlotUtc = ClinicTime.CairoDateAndTimeToUtc(cairoToday, new TimeOnly(10, 0));
+        var futureSlotUtc = ClinicTime.CairoDateAndTimeToUtc(cairoToday, new TimeOnly(10, 30));
+
+        var pastResult = await service.BookAppointmentAsync(new BookAppointmentRequest(
+            null, "Guest One", "guest1@test.com", "+201000000001", doctor.DoctorId, passedSlotUtc, null, null));
+        Assert.False(pastResult.Success);
+        Assert.Contains("already passed", pastResult.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+
+        var validResult = await service.BookAppointmentAsync(new BookAppointmentRequest(
+            null, "Guest Two", "guest2@test.com", "+201000000002", doctor.DoctorId, futureSlotUtc, null, null));
+        Assert.True(validResult.Success, validResult.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RescheduleRejectsPastDay()
+    {
+        using var db = CreateDbContext();
+        var cairoToday = new DateOnly(2026, 12, 9);
+        var nowUtc = new DateTimeOffset(ClinicTime.CairoDateAndTimeToUtc(cairoToday, new TimeOnly(10, 0)), TimeSpan.Zero);
+        var doctorUser = new ApplicationUser { Id = "doc-resched-past", FullName = "Dr. Resched", Email = "reschedpast@test.com" };
+        var doctor = new Doctor { DoctorId = doctorUser.Id, User = doctorUser, IsApproved = true, Location = "Room 1", SlotDurationMinutes = 30 };
+        var patient = new Patient("Resched Patient", new DateOnly(1990, 1, 1));
+        var futureStart = ClinicTime.CairoDateAndTimeToUtc(cairoToday.AddDays(2), new TimeOnly(10, 0));
+        var appointment = new Appointment { Doctor = doctor, DoctorId = doctor.DoctorId, Patient = patient, PatientId = patient.Id, StartDateTime = futureStart, EndDateTime = futureStart.AddMinutes(30), Status = "Scheduled" };
+        db.Appointments.Add(appointment);
+        await db.SaveChangesAsync();
+
+        var service = new AppointmentService(db, new FixedTimeProvider(nowUtc));
+        var pastTargetUtc = ClinicTime.CairoDateAndTimeToUtc(cairoToday.AddDays(-1), new TimeOnly(11, 0));
+
+        var result = await service.RescheduleAsync(new RescheduleAppointmentRequest(appointment.AppointmentId, pastTargetUtc, patient.Id.ToString()));
+
+        Assert.False(result.Success);
+        Assert.Contains("already passed", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     private static DateOnly NextWeekday(DateOnly start, DayOfWeek day)

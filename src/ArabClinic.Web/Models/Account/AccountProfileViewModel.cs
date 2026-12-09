@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using ArabClinic.Domain.Doctors;
+
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -121,6 +123,7 @@ public sealed class DoctorScheduleEditViewModel
     public DayOfWeek? DayOfWeek { get; set; }
     public TimeSpan? StartTime { get; set; }
     public TimeSpan? EndTime { get; set; }
+    public ScheduleWeekPattern WeekPattern { get; set; } = ScheduleWeekPattern.EveryWeek;
 }
 
 public sealed class DoctorDayOffEditViewModel

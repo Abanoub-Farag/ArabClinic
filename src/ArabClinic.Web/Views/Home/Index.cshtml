@@ -174,10 +174,9 @@
             @for (int i = 0; i < doctors.Count; i++)
             {
                 var doc = doctors[i];
-                var imgIndex = (i % 6) + 1;
                 <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="@(i * 100)">
                     <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
-                        <img src="~/assets/img/health/staff-@(imgIndex).webp" class="card-img-top object-fit-cover" style="height: 230px;" alt="@doc.FullName" />
+                        <img src="@Url.Content(DoctorImageHelper.GetPortraitPath(doc, i))" class="card-img-top object-fit-cover" style="height: 230px; object-position: top;" alt="@doc.FullName" />
                         <div class="card-body p-4 d-flex flex-column">
                             <span class="badge bg-primary-subtle text-primary mb-2 align-self-start">@doc.SpecializationName</span>
                             <h5 class="fw-bold mb-1">@doc.FullName</h5>
