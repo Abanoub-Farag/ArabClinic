@@ -370,6 +370,11 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("time");
 
+                    b.Property<int>("WeekPattern")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("ScheduleId");
 
                     b.HasIndex("DoctorId");

@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Security.Claims;
 
 using ArabClinic.Application.Appointments;
 using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
+using ArabClinic.Domain.Common;
 using ArabClinic.Domain.Users;
 using ArabClinic.Web.Models;
 
@@ -18,13 +20,15 @@ public sealed class AppointmentsController(
     IAvailabilityService availabilityService,
     IDoctorService doctorService,
     ISpecializationService specializationService,
-    ArabClinic.Application.Patients.IPatientService patientService) : Controller
+    ArabClinic.Application.Patients.IPatientService patientService,
+    TimeProvider? timeProvider = null) : Controller
 {
     [HttpGet]
     [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> AvailableSlots(string doctorId, DateOnly date, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(doctorId)) return Json(Array.Empty<AvailableSlotDto>());
+        if (string.IsNullOrWhiteSpace(doctorId) || date < ClinicTime.TodayInCairo(timeProvider))
+            return Json(Array.Empty<AvailableSlotDto>());
         return Json(await availabilityService.GetAvailableSlotsAsync(doctorId, date, cancellationToken));
     }
 
@@ -66,11 +70,12 @@ public sealed class AppointmentsController(
     [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> Create(string? doctorId, CancellationToken cancellationToken)
     {
+        var today = ClinicTime.TodayInCairo(timeProvider);
         var model = new AppointmentViewModel
         {
             DoctorId = doctorId ?? string.Empty,
-            PreferredDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
-            PreferredTime = new TimeSpan(10, 0, 0)
+            PreferredDate = today,
+            MinDateValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         };
 
         if (User.IsInRole(ClinicRoles.Patient))
@@ -96,22 +101,40 @@ public sealed class AppointmentsController(
     [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
     public async Task<IActionResult> Create(AppointmentViewModel model, CancellationToken cancellationToken)
     {
+        var today = ClinicTime.TodayInCairo(timeProvider);
+        var utcNow = ClinicTime.UtcNow(timeProvider);
+        model.MinDateValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         if (User.IsInRole(ClinicRoles.Admin))
         {
             ModelState.Remove(nameof(model.FullName));
             ModelState.Remove(nameof(model.Email));
             ModelState.Remove(nameof(model.Phone));
         }
+
+        if (model.PreferredDate.HasValue && model.PreferredDate.Value < today)
+        {
+            ModelState.AddModelError(nameof(model.PreferredDate),
+                "Appointments cannot be booked on a day that has already passed. Please choose today or an upcoming day.");
+        }
+
+        DateTime startDateTime = default;
+        if (model.PreferredDate.HasValue && model.PreferredTime.HasValue)
+        {
+            var timeOnly = TimeOnly.FromTimeSpan(model.PreferredTime.Value);
+            startDateTime = ClinicTime.CairoDateAndTimeToUtc(model.PreferredDate.Value, timeOnly);
+            if (model.PreferredDate.Value >= today && startDateTime <= utcNow)
+            {
+                ModelState.AddModelError(nameof(model.PreferredTime),
+                    "Appointments cannot be booked for a time that has already passed. Please select an upcoming available slot.");
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             await PopulateDropdownsAsync(model, cancellationToken);
             return View(model);
         }
-
-        var timeOnly = TimeOnly.FromTimeSpan(model.PreferredTime!.Value);
-        var localStart = DateTime.SpecifyKind(model.PreferredDate!.Value.ToDateTime(timeOnly), DateTimeKind.Unspecified);
-        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
-        var startDateTime = TimeZoneInfo.ConvertTimeToUtc(localStart, cairo);
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         Guid patientId;
@@ -166,16 +189,16 @@ public sealed class AppointmentsController(
             return RedirectToAction(nameof(Details), new { id });
         }
         if (appointment.Status is "Cancelled" or "Completed" or "Rejected") return BadRequest();
-        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
-        var local = TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.SpecifyKind(appointment.StartDateTime, DateTimeKind.Utc), cairo);
+        var local = ClinicTime.UtcToCairoLocal(appointment.StartDateTime);
+        var today = ClinicTime.TodayInCairo(timeProvider);
         return View(new RescheduleAppointmentViewModel
         {
             AppointmentId = id,
             DoctorId = appointment.DoctorId,
             DoctorName = appointment.DoctorName,
             Date = DateOnly.FromDateTime(local),
-            Time = local.TimeOfDay
+            Time = local.TimeOfDay,
+            MinDateValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         });
     }
 
@@ -189,12 +212,30 @@ public sealed class AppointmentsController(
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId)) return Challenge();
         if (User.IsInRole(ClinicRoles.Patient) && appointment.PatientId.ToString() != userId) return Forbid();
+        var today = ClinicTime.TodayInCairo(timeProvider);
+        var utcNow = ClinicTime.UtcNow(timeProvider);
         model.DoctorId = appointment.DoctorId;
         model.DoctorName = appointment.DoctorName;
+        model.MinDateValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        if (model.Date.HasValue && model.Date.Value < today)
+        {
+            ModelState.AddModelError(nameof(model.Date),
+                "Appointments cannot be rescheduled to a day that has already passed. Please choose today or an upcoming day.");
+        }
+
+        DateTime utc = default;
+        if (model.Date.HasValue && model.Time.HasValue)
+        {
+            utc = ClinicTime.CairoDateAndTimeToUtc(model.Date.Value, TimeOnly.FromTimeSpan(model.Time.Value));
+            if (model.Date.Value >= today && utc <= utcNow)
+            {
+                ModelState.AddModelError(nameof(model.Time),
+                    "Appointments cannot be rescheduled to a time that has already passed. Please select an upcoming available slot.");
+            }
+        }
+
         if (!ModelState.IsValid) return View(model);
-        var local = DateTime.SpecifyKind(
-            model.Date!.Value.ToDateTime(TimeOnly.FromTimeSpan(model.Time!.Value)), DateTimeKind.Unspecified);
-        var utc = TimeZoneInfo.ConvertTimeToUtc(local, TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"));
         var result = await appointmentService.RescheduleAsync(
             new RescheduleAppointmentRequest(model.AppointmentId, utc, userId), cancellationToken);
         if (!result.Success)

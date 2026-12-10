@@ -6,13 +6,13 @@
   <div class="col-lg-3"><label asp-for="Search" class="form-label">Doctor name</label><input asp-for="Search" class="form-control" placeholder="Search doctors"/></div>
   <div class="col-lg-2"><label asp-for="SpecializationId" class="form-label">Specialty</label><select asp-for="SpecializationId" class="form-select"><option value="">All specialties</option>@foreach(var item in Model.Specializations){<option value="@item.SpecializationId">@item.Name</option>}</select></div>
   <div class="col-lg-2"><label asp-for="Location" class="form-label"></label><input asp-for="Location" class="form-control" placeholder="Clinic location"/></div>
-  <div class="col-lg-2"><label asp-for="AvailableDate" class="form-label">Available on</label><input asp-for="AvailableDate" type="date" class="form-control"/></div>
+  <div class="col-lg-2"><label asp-for="AvailableDate" class="form-label">Available on</label><input asp-for="AvailableDate" type="date" min="@Model.MinBookingDateValue" class="form-control"/></div>
   <div class="col-lg-2"><label asp-for="Sort" class="form-label">Sort by</label><select asp-for="Sort" class="form-select"><option value="name">Name</option><option value="fee-low">Lowest fee</option><option value="fee-high">Highest fee</option><option value="location">Location</option></select></div>
   <div class="col-lg-1 d-flex align-items-end"><button class="btn btn-primary w-100" aria-label="Apply filters"><i class="bi bi-search"></i></button></div>
  </div></form>
  <p aria-live="polite"><strong>@Model.Result.TotalCount</strong> doctors found</p>
  @if(Model.Result.Items.Count == 0){<div class="alert alert-info">No doctors match these filters. <a asp-action="Index">Clear filters</a>.</div>}
- <div class="row g-4" id="doctor-results">@for(var i=0;i<Model.Result.Items.Count;i++){var doc=Model.Result.Items[i];<div class="col-lg-4 col-md-6"><article class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden"><img src="~/assets/img/health/staff-@((i%6)+1).webp" class="card-img-top object-fit-cover" style="height:220px" alt="Portrait of @doc.FullName"/><div class="card-body d-flex flex-column"><span class="badge bg-primary-subtle text-primary align-self-start">@doc.SpecializationName</span><h2 class="h4 mt-2">@doc.FullName</h2><p><i class="bi bi-geo-alt" aria-hidden="true"></i> @doc.Location</p><p><strong>@doc.ConsultationFee.ToString("C0")</strong> · @doc.SlotDurationMinutes minutes</p><div class="mt-auto d-flex gap-2">@if(User.Identity?.IsAuthenticated == true && User.IsInRole("Patient")){<button type="button" class="btn btn-primary flex-grow-1 book-doctor" data-bs-toggle="modal" data-bs-target="#bookingModal" data-doctor-id="@doc.DoctorId" data-doctor-name="@doc.FullName">Book</button>}else{<a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "Doctors")" class="btn btn-primary flex-grow-1">Sign in to book</a>}<a asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary">Details</a></div></div></article></div>}</div>
+ <div class="row g-4" id="doctor-results">@for(var i=0;i<Model.Result.Items.Count;i++){var doc=Model.Result.Items[i];<div class="col-lg-4 col-md-6"><article class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden"><img src="@Url.Content(DoctorImageHelper.GetPortraitPath(doc, i))" class="card-img-top object-fit-cover" style="height:220px;object-position:top" alt="Portrait of @doc.FullName"/><div class="card-body d-flex flex-column"><span class="badge bg-primary-subtle text-primary align-self-start">@doc.SpecializationName</span><h2 class="h4 mt-2">@doc.FullName</h2><p><i class="bi bi-geo-alt" aria-hidden="true"></i> @doc.Location</p><p><strong>@doc.ConsultationFee.ToString("C0")</strong> · @doc.SlotDurationMinutes minutes</p><div class="mt-auto d-flex gap-2">@if(User.Identity?.IsAuthenticated == true && User.IsInRole("Patient")){<button type="button" class="btn btn-primary flex-grow-1 book-doctor" data-bs-toggle="modal" data-bs-target="#bookingModal" data-doctor-id="@doc.DoctorId" data-doctor-name="@doc.FullName">Book</button>}else{<a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "Doctors")" class="btn btn-primary flex-grow-1">Sign in to book</a>}<a asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary">Details</a></div></div></article></div>}</div>
  @if(Model.Result.TotalPages > 1){<nav class="mt-4" aria-label="Doctor results pages"><ul class="pagination justify-content-center">@for(var p=1;p<=Model.Result.TotalPages;p++){<li class="page-item @(p==Model.Result.Page?"active":"")"><a class="page-link" asp-route-page="@p" asp-route-search="@Model.Search" asp-route-specializationId="@Model.SpecializationId" asp-route-location="@Model.Location" asp-route-availableDate="@Model.AvailableDate" asp-route-sort="@Model.Sort">@p</a></li>}</ul></nav>}
 </div>
 @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Patient"))
@@ -23,7 +23,7 @@
   <div class="modal-body"><div asp-validation-summary="ModelOnly" class="text-danger"></div><input type="hidden" name="DoctorId" id="bookingDoctorId" />
    <div class="row g-3"><div class="col-12"><label class="form-label" for="bookingFullName">Full name</label><input class="form-control" id="bookingFullName" name="FullName" required /></div>
    <div class="col-md-6"><label class="form-label" for="bookingEmail">Email</label><input class="form-control" id="bookingEmail" name="Email" type="email" required /></div><div class="col-md-6"><label class="form-label" for="bookingPhone">Phone</label><input class="form-control" id="bookingPhone" name="Phone" required /></div>
-   <div class="col-md-6"><label class="form-label" for="bookingDate">Date</label><input class="form-control" id="bookingDate" name="PreferredDate" type="date" min="@DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd")" required /></div><div class="col-md-6"><label class="form-label" for="bookingSlots">Available time</label><select class="form-select" id="bookingSlots" name="PreferredTime" required><option value="">Choose a date</option></select></div>
+   <div class="col-md-6"><label class="form-label" for="bookingDate">Date</label><input class="form-control" id="bookingDate" name="PreferredDate" type="date" min="@Model.MinBookingDateValue" required /></div><div class="col-md-6"><label class="form-label" for="bookingSlots">Available time</label><select class="form-select" id="bookingSlots" name="PreferredTime" required><option value="">Choose a date</option></select></div>
    <div class="col-12"><label class="form-label" for="bookingNotes">Reason (optional)</label><textarea class="form-control" id="bookingNotes" name="Notes" rows="3"></textarea></div></div>
   </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Confirm booking</button></div>
  </form></div></div>
@@ -40,6 +40,14 @@ document.querySelectorAll('.book-doctor').forEach(button => button.addEventListe
 document.getElementById('bookingDate')?.addEventListener('change', async event => {
  const doctorId = document.getElementById('bookingDoctorId').value;
  const slots = document.getElementById('bookingSlots');
+ if (!event.target.value) {
+  slots.innerHTML = '<option value="">Choose a date</option>';
+  return;
+ }
+ if (event.target.min && event.target.value < event.target.min) {
+  slots.innerHTML = '<option value="">Past dates cannot be booked</option>';
+  return;
+ }
  slots.innerHTML = '<option value="">Loading…</option>';
  const response = await fetch(`@Url.Action("AvailableSlots", "Appointments")?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(event.target.value)}`);
  const data = response.ok ? await response.json() : [];

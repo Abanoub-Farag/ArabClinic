@@ -1,3 +1,5 @@
+using ArabClinic.Domain.Doctors;
+
 namespace ArabClinic.Application.Doctors;
 
 public sealed record DoctorDto(
@@ -18,7 +20,8 @@ public sealed record DoctorScheduleDto(
     int ScheduleId,
     DayOfWeek DayOfWeek,
     TimeSpan StartTime,
-    TimeSpan EndTime);
+    TimeSpan EndTime,
+    ScheduleWeekPattern WeekPattern = ScheduleWeekPattern.EveryWeek);
 
 public sealed record DoctorDayOffDto(
     int DayOffId,

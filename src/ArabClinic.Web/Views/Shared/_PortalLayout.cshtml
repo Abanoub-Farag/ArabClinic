@@ -37,6 +37,13 @@
     <link rel="stylesheet" href="~/assets/vendor/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/assets/css/main.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        (() => {
+            const theme = localStorage.getItem("arabclinic-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.dataset.bsTheme = theme;
+        })();
+    </script>
 </head>
 <body class="portal-body @ViewData["BodyClass"]">
     <a class="skip-link" href="#portal-content">@T("Skip to main content", "تخطي إلى المحتوى الرئيسي")</a>
@@ -141,20 +148,11 @@
     </div>
     <script src="~/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="~/assets/js/main.js" asp-append-version="true"></script>
+    <script src="~/js/theme-toggle.js" asp-append-version="true"></script>
     @if (isArabic) { <script src="~/assets/js/ar-localization.js" asp-append-version="true"></script><script src="~/assets/js/ar-localization-extended.js" asp-append-version="true"></script> }
     <script>
         (() => {
-            const root = document.documentElement;
             const body = document.body;
-            const applyTheme = theme => {
-                root.dataset.theme = theme;
-                document.querySelectorAll(".theme-toggle i").forEach(icon => icon.className = theme === "dark" ? "bi bi-sun" : "bi bi-moon-stars");
-            };
-            applyTheme(localStorage.getItem("arabclinic-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-            document.querySelectorAll(".theme-toggle").forEach(button => button.addEventListener("click", () => {
-                const next = root.dataset.theme === "dark" ? "light" : "dark";
-                localStorage.setItem("arabclinic-theme", next); applyTheme(next);
-            }));
             const toggleSidebar = open => {
                 body.classList.toggle("portal-sidebar-open", open);
                 document.querySelector("[data-sidebar-toggle]")?.setAttribute("aria-expanded", open ? "true" : "false");

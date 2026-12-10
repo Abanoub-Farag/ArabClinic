@@ -19,6 +19,7 @@ public static class DbInitializer
 
         if (await context.Specializations.AnyAsync())
         {
+            await EnsureSeededDoctorsAndSchedulesAsync(context);
             return;
         }
 
@@ -37,69 +38,8 @@ public static class DbInitializer
         await context.Specializations.AddRangeAsync(specializations);
         await context.SaveChangesAsync();
 
-        // 2. Doctor Users & Doctors
-        var doctorsData = new[]
-        {
-            (Id: "doc-sarah-johnson", Name: "Dr. Sarah Johnson", Email: "sarah.johnson@arabclinic.com", Spec: "Cardiology", Fee: 450.00m, Loc: "Building A, Clinic 201"),
-            (Id: "doc-michael-chen", Name: "Dr. Michael Chen", Email: "michael.chen@arabclinic.com", Spec: "Neurology", Fee: 500.00m, Loc: "Building B, Clinic 105"),
-            (Id: "doc-emily-davis", Name: "Dr. Emily Davis", Email: "emily.davis@arabclinic.com", Spec: "Orthopedics", Fee: 400.00m, Loc: "Building A, Clinic 302"),
-            (Id: "doc-robert-smith", Name: "Dr. Robert Smith", Email: "robert.smith@arabclinic.com", Spec: "Pediatrics", Fee: 350.00m, Loc: "Building C, Clinic 101"),
-            (Id: "doc-lisa-brown", Name: "Dr. Lisa Brown", Email: "lisa.brown@arabclinic.com", Spec: "Dermatology", Fee: 380.00m, Loc: "Building B, Clinic 204"),
-            (Id: "doc-david-wilson", Name: "Dr. David Wilson", Email: "david.wilson@arabclinic.com", Spec: "Ophthalmology", Fee: 420.00m, Loc: "Building A, Clinic 108"),
-            (Id: "doc-maria-rodriguez", Name: "Dr. Maria Rodriguez", Email: "maria.rodriguez@arabclinic.com", Spec: "General Practice", Fee: 300.00m, Loc: "Building C, Clinic 102")
-        };
-
-        var doctorsList = new List<Doctor>();
-
-        foreach (var item in doctorsData)
-        {
-            var user = new ApplicationUser
-            {
-                Id = item.Id,
-                FullName = item.Name,
-                Email = item.Email,
-                UserName = item.Email,
-                PhoneNumber = "+20 100 123 45" + item.Id.Length
-            };
-
-            await context.Users.AddAsync(user);
-
-            var spec = specializations.First(s => s.Name == item.Spec);
-            var doctor = new Doctor
-            {
-                DoctorId = item.Id,
-                SpecializationId = spec.SpecializationId,
-                ConsultationFee = item.Fee,
-                Location = item.Loc,
-                IsApproved = true
-            };
-
-            // Standard clinic schedule: Mon - Fri, 9:00 AM - 5:00 PM
-            for (var day = DayOfWeek.Monday; day <= DayOfWeek.Friday; day++)
-            {
-                doctor.Schedules.Add(new DoctorSchedule
-                {
-                    DoctorId = item.Id,
-                    DayOfWeek = day,
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(17, 0, 0)
-                });
-            }
-
-            // Doctor Day Off
-            doctor.DaysOff.Add(new DoctorDayOff
-            {
-                DoctorId = item.Id,
-                StartDateTime = DateTime.UtcNow.Date.AddDays(20).AddHours(8),
-                EndDateTime = DateTime.UtcNow.Date.AddDays(22).AddHours(18),
-                Reason = "Annual Medical Congress attendance"
-            });
-
-            doctorsList.Add(doctor);
-        }
-
-        await context.Doctors.AddRangeAsync(doctorsList);
-        await context.SaveChangesAsync();
+        // 2. Doctor Users & Doctors (2 per department with complementary shifts and alternating Fridays)
+        var doctorsList = await SeedDoctorsAsync(context, specializations);
 
         // 3. Patients
         var patientsData = new[]
@@ -350,4 +290,193 @@ public static class DbInitializer
 
         await context.SaveChangesAsync();
     }
+
+    private sealed record SeededDoctorDefinition(
+        string Id,
+        string Name,
+        string Email,
+        string PhoneNumber,
+        string Specialization,
+        decimal Fee,
+        string Location,
+        string ShiftTrack);
+
+    private static readonly SeededDoctorDefinition[] SeededDoctors =
+    [
+        // Original 7 (one per department)
+        new("doc-sarah-johnson", "Dr. Sarah Johnson", "sarah.johnson@arabclinic.com", "+20 100 123 4511", "Cardiology", 450.00m, "Building A, Clinic 201", "1A"),
+        new("doc-michael-chen", "Dr. Michael Chen", "michael.chen@arabclinic.com", "+20 100 123 4512", "Neurology", 500.00m, "Building B, Clinic 105", "2A"),
+        new("doc-emily-davis", "Dr. Emily Davis", "emily.davis@arabclinic.com", "+20 100 123 4513", "Orthopedics", 400.00m, "Building A, Clinic 302", "1A"),
+        new("doc-robert-smith", "Dr. Robert Smith", "robert.smith@arabclinic.com", "+20 100 123 4514", "Pediatrics", 350.00m, "Building C, Clinic 101", "2A"),
+        new("doc-lisa-brown", "Dr. Lisa Brown", "lisa.brown@arabclinic.com", "+20 100 123 4515", "Dermatology", 380.00m, "Building B, Clinic 204", "1A"),
+        new("doc-david-wilson", "Dr. David Wilson", "david.wilson@arabclinic.com", "+20 100 123 4516", "Ophthalmology", 420.00m, "Building A, Clinic 108", "2A"),
+        new("doc-maria-rodriguez", "Dr. Maria Rodriguez", "maria.rodriguez@arabclinic.com", "+20 100 123 4517", "General Practice", 300.00m, "Building C, Clinic 102", "1A"),
+
+        // Second doctor per department (complementary days, morning/evening shifts, alternating Fridays)
+        new("doc-tariq-mansour", "Dr. Tariq Mansour", "tariq.mansour@arabclinic.com", "+20 100 234 5601", "Cardiology", 420.00m, "Building A, Clinic 203", "1B"),
+        new("doc-nadia-elsayed", "Dr. Nadia El-Sayed", "nadia.elsayed@arabclinic.com", "+20 100 234 5602", "Neurology", 480.00m, "Building B, Clinic 107", "2B"),
+        new("doc-karim-adel", "Dr. Karim Adel", "karim.adel@arabclinic.com", "+20 100 234 5603", "Orthopedics", 390.00m, "Building A, Clinic 305", "1B"),
+        new("doc-hana-farouk", "Dr. Hana Farouk", "hana.farouk@arabclinic.com", "+20 100 234 5604", "Pediatrics", 340.00m, "Building C, Clinic 103", "2B"),
+        new("doc-sherif-nabil", "Dr. Sherif Nabil", "sherif.nabil@arabclinic.com", "+20 100 234 5605", "Dermatology", 360.00m, "Building B, Clinic 206", "1B"),
+        new("doc-salma-mostafa", "Dr. Salma Mostafa", "salma.mostafa@arabclinic.com", "+20 100 234 5606", "Ophthalmology", 410.00m, "Building A, Clinic 110", "2B"),
+        new("doc-amr-soliman", "Dr. Amr Soliman", "amr.soliman@arabclinic.com", "+20 100 234 5607", "General Practice", 290.00m, "Building C, Clinic 104", "1B")
+    ];
+
+    private static async Task<List<Doctor>> SeedDoctorsAsync(ArabClinicDbContext context, IReadOnlyList<Specialization> specializations)
+    {
+        var doctorsList = new List<Doctor>();
+        foreach (var item in SeededDoctors)
+        {
+            var user = CreateDoctorUser(item);
+            await context.Users.AddAsync(user);
+
+            var spec = specializations.First(s => s.Name == item.Specialization);
+            var doctor = CreateDoctorEntity(item, spec.SpecializationId);
+            doctorsList.Add(doctor);
+        }
+
+        await context.Doctors.AddRangeAsync(doctorsList);
+        await context.SaveChangesAsync();
+        return doctorsList;
+    }
+
+    private static async Task EnsureSeededDoctorsAndSchedulesAsync(ArabClinicDbContext context)
+    {
+        var specializations = await context.Specializations.AsNoTracking()
+            .ToDictionaryAsync(s => s.Name, s => s.SpecializationId, StringComparer.OrdinalIgnoreCase);
+
+        var seededIds = SeededDoctors.Select(d => d.Id).ToArray();
+        var existingUserIds = (await context.Users.AsNoTracking()
+            .Where(u => seededIds.Contains(u.Id))
+            .Select(u => u.Id)
+            .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var existingDoctors = await context.Doctors
+            .Include(d => d.Schedules)
+            .Where(d => seededIds.Contains(d.DoctorId))
+            .ToDictionaryAsync(d => d.DoctorId, StringComparer.OrdinalIgnoreCase);
+
+        var changed = false;
+        foreach (var item in SeededDoctors)
+        {
+            if (!specializations.TryGetValue(item.Specialization, out var specializationId))
+            {
+                continue;
+            }
+
+            if (!existingUserIds.Contains(item.Id))
+            {
+                await context.Users.AddAsync(CreateDoctorUser(item));
+                changed = true;
+            }
+
+            if (!existingDoctors.TryGetValue(item.Id, out var doctor))
+            {
+                await context.Doctors.AddAsync(CreateDoctorEntity(item, specializationId));
+                changed = true;
+            }
+            else if (IsLegacyFullDaySchedule(doctor.Schedules))
+            {
+                context.DoctorSchedules.RemoveRange(doctor.Schedules);
+                foreach (var schedule in BuildDoctorSchedules(item.Id, item.ShiftTrack))
+                {
+                    doctor.Schedules.Add(schedule);
+                }
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static ApplicationUser CreateDoctorUser(SeededDoctorDefinition item) =>
+        new()
+        {
+            Id = item.Id,
+            FullName = item.Name,
+            Email = item.Email,
+            NormalizedEmail = item.Email.ToUpperInvariant(),
+            UserName = item.Email,
+            NormalizedUserName = item.Email.ToUpperInvariant(),
+            PhoneNumber = item.PhoneNumber
+        };
+
+    private static Doctor CreateDoctorEntity(SeededDoctorDefinition item, int specializationId)
+    {
+        var doctor = new Doctor
+        {
+            DoctorId = item.Id,
+            SpecializationId = specializationId,
+            ConsultationFee = item.Fee,
+            Location = item.Location,
+            IsApproved = true
+        };
+
+        foreach (var schedule in BuildDoctorSchedules(item.Id, item.ShiftTrack))
+        {
+            doctor.Schedules.Add(schedule);
+        }
+
+        doctor.DaysOff.Add(new DoctorDayOff
+        {
+            DoctorId = item.Id,
+            StartDateTime = DateTime.UtcNow.Date.AddDays(20).AddHours(8),
+            EndDateTime = DateTime.UtcNow.Date.AddDays(22).AddHours(18),
+            Reason = "Annual Medical Congress attendance"
+        });
+
+        return doctor;
+    }
+
+    private static IReadOnlyList<DoctorSchedule> BuildDoctorSchedules(string doctorId, string shiftTrack)
+    {
+        var morningStart = new TimeSpan(9, 0, 0);
+        var morningEnd = new TimeSpan(13, 0, 0);
+        var eveningStart = new TimeSpan(13, 0, 0);
+        var eveningEnd = new TimeSpan(17, 0, 0);
+
+        return shiftTrack switch
+        {
+            "1A" =>
+            [
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Sunday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Tuesday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Wednesday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Friday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EvenWeeks }
+            ],
+            "1B" =>
+            [
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Monday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Wednesday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Thursday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Friday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.OddWeeks }
+            ],
+            "2A" =>
+            [
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Monday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Tuesday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Thursday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Friday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.OddWeeks }
+            ],
+            "2B" =>
+            [
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Sunday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Tuesday, StartTime = eveningStart, EndTime = eveningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Wednesday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EveryWeek },
+                new DoctorSchedule { DoctorId = doctorId, DayOfWeek = DayOfWeek.Friday, StartTime = morningStart, EndTime = morningEnd, WeekPattern = ScheduleWeekPattern.EvenWeeks }
+            ],
+            _ => throw new ArgumentOutOfRangeException(nameof(shiftTrack), shiftTrack, "Unsupported shift track.")
+        };
+    }
+
+    private static bool IsLegacyFullDaySchedule(ICollection<DoctorSchedule> schedules) =>
+        schedules.Count == 5
+        && schedules.All(s =>
+            s.WeekPattern == ScheduleWeekPattern.EveryWeek
+            && s.DayOfWeek is >= DayOfWeek.Monday and <= DayOfWeek.Friday
+            && s.StartTime == TimeSpan.FromHours(9)
+            && s.EndTime == TimeSpan.FromHours(17));
 }

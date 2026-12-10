@@ -81,7 +81,7 @@
 
                         <div class="col-md-6">
                             <label asp-for="PreferredDate" class="form-label fw-semibold">Appointment Date <span class="text-danger">*</span></label>
-                            <input asp-for="PreferredDate" class="form-control form-control-lg rounded-3" type="date" />
+                            <input asp-for="PreferredDate" class="form-control form-control-lg rounded-3" type="date" min="@Model.MinDateValue" />
                             <span asp-validation-for="PreferredDate" class="text-danger small"></span>
                         </div>
 
@@ -122,18 +122,31 @@
             const doctor = document.getElementById('DoctorId');
             const date = document.getElementById('PreferredDate');
             const slots = document.getElementById('available-slots');
+            let initialSelectedSlot = '@(Model.PreferredTime?.ToString(@"hh\:mm"))';
             async function loadSlots() {
                 slots.innerHTML = '<option value="">Loading available slots…</option>';
                 if (!doctor.value || !date.value) {
                     slots.innerHTML = '<option value="">Select doctor and date first</option>';
                     return;
                 }
+                if (date.min && date.value < date.min) {
+                    slots.innerHTML = '<option value="">Past dates cannot be booked</option>';
+                    return;
+                }
                 const url = `@Url.Action("AvailableSlots")?doctorId=${encodeURIComponent(doctor.value)}&date=${encodeURIComponent(date.value)}`;
                 const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 const data = response.ok ? await response.json() : [];
-                slots.innerHTML = data.length
-                    ? '<option value="">Choose an available slot</option>' + data.map(x => `<option value="${x.value}">${x.label}</option>`).join('')
-                    : '<option value="">No slots available</option>';
+                if (data.length) {
+                    slots.innerHTML = '<option value="">Choose an available slot</option>' + data.map(x => `<option value="${x.value}">${x.label}</option>`).join('');
+                    if (initialSelectedSlot && data.some(x => x.value === initialSelectedSlot)) {
+                        slots.value = initialSelectedSlot;
+                    }
+                    initialSelectedSlot = '';
+                } else {
+                    slots.innerHTML = date.value === date.min
+                        ? '<option value="">No available spots left today</option>'
+                        : '<option value="">No slots available</option>';
+                }
             }
             doctor.addEventListener('change', loadSlots);
             date.addEventListener('change', loadSlots);

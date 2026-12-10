@@ -15,6 +15,7 @@ using ArabClinic.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArabClinic.Infrastructure;
 
@@ -38,6 +39,7 @@ public static class DependencyInjection
             });
         });
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IDoctorService, DoctorService>();
         services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();

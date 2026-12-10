@@ -172,7 +172,8 @@ public sealed class AccountController(
                 {
                     DayOfWeek = item.DayOfWeek,
                     StartTime = item.StartTime,
-                    EndTime = item.EndTime
+                    EndTime = item.EndTime,
+                    WeekPattern = item.WeekPattern
                 }).ToList(),
                 DaysOff = profile.Doctor.DaysOff.Select(item => new DoctorDayOffEditViewModel
                 {
@@ -218,7 +219,7 @@ public sealed class AccountController(
                 model.Doctor.SlotDurationMinutes,
                 model.Doctor.Schedules
                     .Where(item => item.DayOfWeek.HasValue && item.StartTime.HasValue && item.EndTime.HasValue)
-                    .Select(item => new DoctorScheduleUpdate(item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value))
+                    .Select(item => new DoctorScheduleUpdate(item.DayOfWeek!.Value, item.StartTime!.Value, item.EndTime!.Value, item.WeekPattern))
                     .ToArray(),
                 model.Doctor.DaysOff
                     .Where(item => item.StartDateTime.HasValue && item.EndDateTime.HasValue)
@@ -282,7 +283,8 @@ public sealed class AccountController(
                 {
                     DayOfWeek = item.DayOfWeek,
                     StartTime = item.StartTime,
-                    EndTime = item.EndTime
+                    EndTime = item.EndTime,
+                    WeekPattern = item.WeekPattern
                 }).ToList(),
                 DaysOff = profile.Doctor.DaysOff.Select(item => new DoctorDayOffEditViewModel
                 {

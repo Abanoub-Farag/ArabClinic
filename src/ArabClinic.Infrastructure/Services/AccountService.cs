@@ -132,7 +132,7 @@ public sealed class AccountService(
                     doctor.Location,
                     doctor.SlotDurationMinutes,
                     doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
-                        .Select(item => new DoctorScheduleProfile(item.DayOfWeek, item.StartTime, item.EndTime)).ToArray(),
+                        .Select(item => new DoctorScheduleProfile(item.DayOfWeek, item.StartTime, item.EndTime, item.WeekPattern)).ToArray(),
                     doctor.DaysOff.OrderBy(item => item.StartDateTime)
                         .Select(item => new DoctorDayOffProfile(
                             ClinicTime.StoredUtcToCairoLocal(item.StartDateTime),
@@ -240,14 +240,14 @@ public sealed class AccountService(
                 return new AccountResult(false, ["Doctor schedules and days off must be provided."]);
             }
             var schedules = doctorRequest.Schedules;
-            if (schedules.Any(item => !Enum.IsDefined(item.DayOfWeek) || item.StartTime < TimeSpan.Zero ||
-                    item.StartTime >= TimeSpan.FromHours(24) || item.EndTime > TimeSpan.FromHours(24) || item.EndTime <= item.StartTime))
+            if (schedules.Any(item => !Enum.IsDefined(item.DayOfWeek) || !Enum.IsDefined(item.WeekPattern) ||
+                    item.StartTime < TimeSpan.Zero || item.StartTime >= TimeSpan.FromHours(24) ||
+                    item.EndTime > TimeSpan.FromHours(24) || item.EndTime <= item.StartTime))
             {
                 return new AccountResult(false, ["Each schedule must have a valid day and an end time after its start time."]);
             }
-            if (schedules.GroupBy(item => item.DayOfWeek).Any(group =>
-                    group.OrderBy(item => item.StartTime).Zip(group.OrderBy(item => item.StartTime).Skip(1),
-                        (first, next) => first.EndTime > next.StartTime).Any(overlaps => overlaps)))
+            if (DoctorScheduleRules.HasOverlappingIntervals(
+                    schedules.Select(item => (item.DayOfWeek, item.StartTime, item.EndTime, item.WeekPattern))))
             {
                 return new AccountResult(false, ["Doctor schedule times cannot overlap on the same day."]);
             }
@@ -272,7 +272,8 @@ public sealed class AccountService(
                 DoctorId = doctor.DoctorId,
                 DayOfWeek = item.DayOfWeek,
                 StartTime = item.StartTime,
-                EndTime = item.EndTime
+                EndTime = item.EndTime,
+                WeekPattern = item.WeekPattern
             }).ToList();
             dbContext.DoctorDaysOff.RemoveRange(doctor.DaysOff);
             doctor.DaysOff = doctorRequest.DaysOff.Select(item => new DoctorDayOff

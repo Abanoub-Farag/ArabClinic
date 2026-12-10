@@ -1,4 +1,6 @@
-﻿namespace ArabClinic.Application.Accounts;
+﻿using ArabClinic.Domain.Doctors;
+
+namespace ArabClinic.Application.Accounts;
 
 public sealed record AccountProfile(
     string FullName,
@@ -29,7 +31,8 @@ public sealed record DoctorProfile(
 public sealed record DoctorScheduleProfile(
     DayOfWeek DayOfWeek,
     TimeSpan StartTime,
-    TimeSpan EndTime);
+    TimeSpan EndTime,
+    ScheduleWeekPattern WeekPattern = ScheduleWeekPattern.EveryWeek);
 
 public sealed record DoctorDayOffProfile(
     DateTime StartDateTime,
@@ -61,7 +64,8 @@ public sealed record DoctorProfileUpdate(
 public sealed record DoctorScheduleUpdate(
     DayOfWeek DayOfWeek,
     TimeSpan StartTime,
-    TimeSpan EndTime);
+    TimeSpan EndTime,
+    ScheduleWeekPattern WeekPattern = ScheduleWeekPattern.EveryWeek);
 
 public sealed record DoctorDayOffUpdate(
     DateTime StartDateTime,

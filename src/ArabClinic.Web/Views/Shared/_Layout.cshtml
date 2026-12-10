@@ -34,6 +34,13 @@
     <link rel="stylesheet" href="~/assets/vendor/swiper/swiper-bundle.min.css" />
     <link rel="stylesheet" href="~/assets/css/main.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        (() => {
+            const theme = localStorage.getItem("arabclinic-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.dataset.bsTheme = theme;
+        })();
+    </script>
 </head>
 <body class="@ViewData["BodyClass"]">
     <a class="skip-link" href="#main-content">@T("Skip to main content", "تخطي إلى المحتوى الرئيسي")</a>
@@ -159,24 +166,8 @@
     <script src="~/assets/vendor/purecounter/purecounter_vanilla.js"></script>
     <script src="~/assets/vendor/swiper/swiper-bundle.min.js"></script>
     <script src="~/assets/js/main.js" asp-append-version="true"></script>
+    <script src="~/js/theme-toggle.js" asp-append-version="true"></script>
     @if (isArabic) { <script src="~/assets/js/ar-localization.js" asp-append-version="true"></script><script src="~/assets/js/ar-localization-extended.js" asp-append-version="true"></script> }
-    <script>
-        (() => {
-            const root = document.documentElement;
-            const saved = localStorage.getItem("arabclinic-theme");
-            const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-            const apply = theme => {
-                root.dataset.theme = theme;
-                document.querySelectorAll(".theme-toggle i").forEach(icon => icon.className = theme === "dark" ? "bi bi-sun" : "bi bi-moon-stars");
-            };
-            apply(saved || preferred);
-            document.querySelectorAll(".theme-toggle").forEach(button => button.addEventListener("click", () => {
-                const next = root.dataset.theme === "dark" ? "light" : "dark";
-                localStorage.setItem("arabclinic-theme", next);
-                apply(next);
-            }));
-        })();
-    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

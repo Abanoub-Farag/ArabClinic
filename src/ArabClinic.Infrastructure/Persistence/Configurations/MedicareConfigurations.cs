@@ -97,6 +97,7 @@ internal sealed class DoctorScheduleConfiguration : IEntityTypeConfiguration<Doc
     {
         builder.ToTable("DoctorSchedules");
         builder.HasKey(s => s.ScheduleId);
+        builder.Property(s => s.WeekPattern).HasDefaultValue(ScheduleWeekPattern.EveryWeek);
     }
 }
 

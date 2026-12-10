@@ -8,9 +8,11 @@ using ArabClinic.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 
+using ClinicClock = ArabClinic.Domain.Common.ClinicTime;
+
 namespace ArabClinic.Infrastructure.Services;
 
-public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppointmentService
+public sealed class AppointmentService(ArabClinicDbContext dbContext, TimeProvider? timeProvider = null) : IAppointmentService
 {
     private static readonly int[] AllowedDurations = [15, 20, 30, 45, 60];
     public async Task<IReadOnlyList<AppointmentDto>> GetAllAsync(
@@ -144,12 +146,21 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var utcNow = ClinicClock.UtcNow(timeProvider);
         var start = request.StartDateTime.Kind == DateTimeKind.Utc
             ? request.StartDateTime
             : request.StartDateTime.ToUniversalTime();
         if (request.EndDateTime.HasValue && request.EndDateTime.Value <= request.StartDateTime)
             return (false, "Appointment end time must be after start time.", 0);
-        if (start <= DateTime.UtcNow) return (false, "Appointments must be booked in the future.", 0);
+
+        var cairo = ClinicClock.CairoTimeZone;
+        var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
+        var appointmentDate = DateOnly.FromDateTime(localStart);
+        var todayInCairo = ClinicClock.TodayInCairo(timeProvider);
+        if (appointmentDate < todayInCairo)
+            return (false, "Appointments cannot be booked on a day that has already passed. Please choose today or an upcoming day.", 0);
+        if (start <= utcNow)
+            return (false, "Appointments cannot be booked for a time that has already passed. Please select an upcoming available slot.", 0);
 
         var doctor = await dbContext.Doctors
             .Include(d => d.User)
@@ -164,8 +175,6 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
 
         var duration = AllowedDurations.Contains(doctor.SlotDurationMinutes) ? doctor.SlotDurationMinutes : 30;
         var end = start.AddMinutes(duration);
-        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
-        var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
         var localEnd = TimeZoneInfo.ConvertTimeFromUtc(end, cairo);
         // Check Doctor Days Off
         var isDayOff = doctor.DaysOff.Any(d =>
@@ -179,7 +188,7 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
         if (doctor.Schedules.Count > 0)
         {
             var isWithinWorkingHours = doctor.Schedules.Any(item =>
-                item.DayOfWeek == localStart.DayOfWeek &&
+                item.AppliesTo(appointmentDate) &&
                 localStart.TimeOfDay >= item.StartTime &&
                 localEnd.TimeOfDay <= item.EndTime);
             if (!isWithinWorkingHours)
@@ -345,22 +354,28 @@ public sealed class AppointmentService(ArabClinicDbContext dbContext) : IAppoint
         if (appointment.Status is "Cancelled" or "Completed" or "Rejected")
             return (false, "This appointment can no longer be rescheduled.");
 
+        var utcNow = ClinicClock.UtcNow(timeProvider);
         var start = request.StartDateTime.Kind == DateTimeKind.Utc
             ? request.StartDateTime
             : request.StartDateTime.ToUniversalTime();
-        if (start <= DateTime.UtcNow) return (false, "Appointments must be scheduled in the future.");
+        var cairo = ClinicClock.CairoTimeZone;
+        var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
+        var appointmentDate = DateOnly.FromDateTime(localStart);
+        var todayInCairo = ClinicClock.TodayInCairo(timeProvider);
+        if (appointmentDate < todayInCairo)
+            return (false, "Appointments cannot be rescheduled to a day that has already passed. Please choose today or an upcoming day.");
+        if (start <= utcNow)
+            return (false, "Appointments cannot be rescheduled to a time that has already passed. Please select an upcoming available slot.");
         var doctor = appointment.Doctor;
         if (doctor is null || !doctor.IsApproved) return (false, "The selected doctor is unavailable.");
         var duration = AllowedDurations.Contains(doctor.SlotDurationMinutes)
             ? doctor.SlotDurationMinutes : 30;
         var end = start.AddMinutes(duration);
-        var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
-        var localStart = TimeZoneInfo.ConvertTimeFromUtc(start, cairo);
         var localEnd = TimeZoneInfo.ConvertTimeFromUtc(end, cairo);
         if (doctor.DaysOff.Any(item => start < item.EndDateTime && end > item.StartDateTime))
             return (false, "The doctor is unavailable during that time.");
         if (doctor.Schedules.Count > 0 && !doctor.Schedules.Any(item =>
-                item.DayOfWeek == localStart.DayOfWeek &&
+                item.AppliesTo(appointmentDate) &&
                 localStart.TimeOfDay >= item.StartTime &&
                 localEnd.TimeOfDay <= item.EndTime))
             return (false, "The selected time is outside the doctor's working hours.");

@@ -80,6 +80,28 @@ public sealed class DoctorScheduleServiceTests
         Assert.Equal(DateTimeKind.Unspecified, displayed.DaysOff[0].StartDateTime.Kind);
     }
 
+    [Fact]
+    public async Task UpdateAllowsOppositeAlternatingWeeksOnSameDayAndPersistsWeekPattern()
+    {
+        await using var db = CreateDb();
+        db.Doctors.Add(new Doctor { DoctorId = "doctor-1", Location = "Room 1" });
+        await db.SaveChangesAsync();
+        var service = new DoctorScheduleService(db);
+
+        var saved = await service.UpdateAsync("doctor-1", new DoctorScheduleManagement(
+        [
+            new DoctorScheduleEntry(DayOfWeek.Friday, TimeSpan.FromHours(9), TimeSpan.FromHours(13), ScheduleWeekPattern.EvenWeeks),
+            new DoctorScheduleEntry(DayOfWeek.Friday, TimeSpan.FromHours(9), TimeSpan.FromHours(13), ScheduleWeekPattern.OddWeeks)
+        ], []));
+
+        Assert.True(saved);
+        var loaded = await service.GetAsync("doctor-1");
+        Assert.NotNull(loaded);
+        Assert.Equal(2, loaded.Schedules.Count);
+        Assert.Contains(loaded.Schedules, item => item.WeekPattern == ScheduleWeekPattern.EvenWeeks);
+        Assert.Contains(loaded.Schedules, item => item.WeekPattern == ScheduleWeekPattern.OddWeeks);
+    }
+
     private static ArabClinicDbContext CreateDb() => new(new DbContextOptionsBuilder<ArabClinicDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 }
