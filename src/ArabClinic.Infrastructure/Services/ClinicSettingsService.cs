@@ -12,7 +12,7 @@ public sealed class ClinicSettingsService(ArabClinicDbContext dbContext) : IClin
     {
         var item = await dbContext.ClinicSettings.AsNoTracking().SingleOrDefaultAsync(cancellationToken) ?? new ClinicSettings();
         return new ClinicSettingsDto(item.ClinicName, item.ContactEmail, item.Phone, item.Address,
-            item.OpeningHours, item.RequireEmailConfirmation);
+            item.OpeningHours, item.RequireEmailConfirmation, item.AiExaminationEnabled);
     }
 
     public async Task UpdateAsync(ClinicSettingsDto settings, CancellationToken cancellationToken = default)
@@ -25,6 +25,7 @@ public sealed class ClinicSettingsService(ArabClinicDbContext dbContext) : IClin
         item.Address = settings.Address.Trim();
         item.OpeningHours = settings.OpeningHours.Trim();
         item.RequireEmailConfirmation = settings.RequireEmailConfirmation;
+        item.AiExaminationEnabled = settings.AiExaminationEnabled;
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

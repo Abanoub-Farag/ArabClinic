@@ -25,6 +25,7 @@ public sealed record DoctorProfile(
     bool IsApproved,
     string Location,
     int SlotDurationMinutes,
+    string? ImagePath,
     IReadOnlyList<DoctorScheduleProfile> Schedules,
     IReadOnlyList<DoctorDayOffProfile> DaysOff);
 

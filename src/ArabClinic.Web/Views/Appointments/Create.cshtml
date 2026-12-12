@@ -1,6 +1,16 @@
 @model AppointmentViewModel
+@using System.Globalization
 @{
-    ViewData["Title"] = "Book an Appointment";
+    var isArabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    string T(string en, string ar) => isArabic ? ar : en;
+    string Specialty(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "neurology" => "المخ والأعصاب", "cardiology" => "القلب والأوعية الدموية",
+        "dermatology" => "الجلدية", "pediatrics" => "طب الأطفال", "orthopedics" => "العظام",
+        "gastroenterology" => "الجهاز الهضمي", "general medicine" => "الباطنة العامة",
+        "general practice" or "general" => "الطب العام", "ophthalmology" or "opt" => "طب العيون", _ => value
+    };
+    ViewData["Title"] = T("Book an Appointment", "حجز موعد");
     ViewData["BodyClass"] = "appointment-page";
 }
 
@@ -9,9 +19,9 @@
         <div class="col-lg-8 mx-auto">
             <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
                 <div class="text-center mb-4">
-                    <span class="badge bg-primary-subtle text-primary py-2 px-3 rounded-pill fw-medium mb-2">Easy Clinical Scheduling</span>
-                    <h2 class="fw-bold">Schedule Your Appointment</h2>
-                    <p class="text-muted">Book your medical consultation in just a few simple steps. Our specialists are ready to provide you with the best care.</p>
+                    <span class="badge bg-primary-subtle text-primary py-2 px-3 rounded-pill fw-medium mb-2">@T("Easy Clinical Scheduling", "حجز طبي بسهولة")</span>
+                    <h2 class="fw-bold">@T("Schedule Your Appointment", "احجز موعدك الطبي")</h2>
+                    <p class="text-muted">@T("Book your medical consultation in a few simple steps.", "احجز استشارتك الطبية في خطوات بسيطة.")</p>
                 </div>
 
                 <!-- 3 Step Indicators from Template -->
@@ -19,19 +29,19 @@
                     <div class="col-4">
                         <div class="p-2 rounded bg-light">
                             <i class="bi bi-person-badge text-primary fs-4"></i>
-                            <div class="small fw-bold mt-1">1. Choose Doctor</div>
+                            <div class="small fw-bold mt-1">@T("1. Choose doctor", "١. اختر الطبيب")</div>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2 rounded bg-light">
                             <i class="bi bi-clock text-primary fs-4"></i>
-                            <div class="small fw-bold mt-1">2. Pick Slot</div>
+                            <div class="small fw-bold mt-1">@T("2. Pick a time", "٢. اختر الموعد")</div>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="p-2 rounded bg-light">
                             <i class="bi bi-check2-circle text-primary fs-4"></i>
-                            <div class="small fw-bold mt-1">3. Confirm</div>
+                            <div class="small fw-bold mt-1">@T("3. Confirm", "٣. تأكيد الحجز")</div>
                         </div>
                     </div>
                 </div>
@@ -48,67 +58,79 @@
                         @if (User.IsInRole("Admin"))
                         {
                             <div class="col-12">
-                                <label asp-for="PatientId" class="form-label fw-semibold">Patient</label>
-                                <select asp-for="PatientId" asp-items="Model.PatientOptions" class="form-select form-select-lg"><option value="">-- Choose patient --</option></select>
+                                <label asp-for="PatientId" class="form-label fw-semibold">@T("Patient", "المريض")</label>
+                                <select asp-for="PatientId" asp-items="Model.PatientOptions" class="form-select form-select-lg"><option value="">@T("-- Choose patient --", "-- اختر المريض --")</option></select>
                                 <span asp-validation-for="PatientId" class="text-danger small"></span>
                             </div>
                         }
                         <div class="col-md-6">
-                            <label asp-for="FullName" class="form-label fw-semibold">Patient Full Name <span class="text-danger">*</span></label>
-                            <input asp-for="FullName" class="form-control form-control-lg rounded-3" placeholder="e.g. Mahmoud Youssef" />
+                            <label asp-for="FullName" class="form-label fw-semibold">@T("Patient full name", "اسم المريض بالكامل") <span class="text-danger">*</span></label>
+                            <input asp-for="FullName" class="form-control form-control-lg rounded-3" placeholder="@T("e.g. Mahmoud Youssef", "مثال: محمود يوسف")" />
                             <span asp-validation-for="FullName" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="Email" class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
+                            <label asp-for="Email" class="form-label fw-semibold">@T("Email address", "البريد الإلكتروني") <span class="text-danger">*</span></label>
                             <input asp-for="Email" class="form-control form-control-lg rounded-3" placeholder="you@example.com" />
                             <span asp-validation-for="Email" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="Phone" class="form-label fw-semibold">Phone Number <span class="text-danger">*</span></label>
+                            <label asp-for="Phone" class="form-label fw-semibold">@T("Phone number", "رقم الهاتف") <span class="text-danger">*</span></label>
                             <input asp-for="Phone" class="form-control form-control-lg rounded-3" placeholder="+20 100 000 0000" />
                             <span asp-validation-for="Phone" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="DoctorId" class="form-label fw-semibold">Specialist Doctor <span class="text-danger">*</span></label>
-                            <select asp-for="DoctorId" asp-items="Model.DoctorOptions" class="form-select form-select-lg rounded-3">
-                                <option value="">-- Choose Specialist Doctor --</option>
+                            <label asp-for="SpecializationId" class="form-label fw-semibold">@T("Specialty", "التخصص")</label>
+                            <select asp-for="SpecializationId" class="form-select form-select-lg rounded-3" id="specialization-filter">
+                                <option value="">@T("-- All specialties --", "-- كل التخصصات --")</option>
+                                @foreach (var item in Model.SpecializationOptions) { <option value="@item.Value" selected="@item.Selected">@Specialty(item.Text)</option> }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="DoctorId" class="form-label fw-semibold">@T("Specialist doctor", "الطبيب المتخصص") <span class="text-danger">*</span></label>
+                            <select asp-for="DoctorId" class="form-select form-select-lg rounded-3">
+                                <option value="">@T("-- Choose a doctor --", "-- اختر الطبيب --")</option>
+                                @foreach (var item in Model.DoctorChoices)
+                                {
+                                    <option value="@item.DoctorId" data-specialization="@item.SpecializationId" selected="@item.Selected">@item.DoctorName - @Specialty(item.SpecializationName) (@item.ConsultationFee.ToString("C0"))</option>
+                                }
                             </select>
                             <span asp-validation-for="DoctorId" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="PreferredDate" class="form-label fw-semibold">Appointment Date <span class="text-danger">*</span></label>
-                            <input asp-for="PreferredDate" class="form-control form-control-lg rounded-3" type="date" min="@Model.MinDateValue" />
+                            <label asp-for="PreferredDate" class="form-label fw-semibold">@T("Appointment date", "تاريخ الموعد") <span class="text-danger">*</span></label>
+                            <input asp-for="PreferredDate" class="form-control form-control-lg rounded-3" type="date" />
                             <span asp-validation-for="PreferredDate" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="PreferredTime" class="form-label fw-semibold">Preferred Time <span class="text-danger">*</span></label>
+                            <label asp-for="PreferredTime" class="form-label fw-semibold">@T("Available time", "الوقت المتاح") <span class="text-danger">*</span></label>
                             <select asp-for="PreferredTime" class="form-select form-select-lg rounded-3" id="available-slots">
-                                <option value="">Select doctor and date first</option>
+                                <option value="">@T("Select doctor and date first", "اختر الطبيب والتاريخ أولاً")</option>
                             </select>
                             <span asp-validation-for="PreferredTime" class="text-danger small"></span>
                         </div>
 
                         <div class="col-12">
-                            <label asp-for="Notes" class="form-label fw-semibold">Symptoms / Medical Reason (Optional)</label>
-                            <textarea asp-for="Notes" class="form-control rounded-3" rows="3" placeholder="Describe current symptoms or specific assistance required..."></textarea>
+                            <label asp-for="Notes" class="form-label fw-semibold">@T("Symptoms / medical reason (optional)", "الأعراض أو سبب الزيارة (اختياري)")</label>
+                            <textarea asp-for="Notes" class="form-control rounded-3" rows="3" placeholder="@T("Describe your current symptoms...", "اكتب الأعراض التي تشعر بها حالياً...")"></textarea>
                             <span asp-validation-for="Notes" class="text-danger small"></span>
                         </div>
 
                         <div class="col-12 pt-3">
                             <button type="submit" class="btn btn-primary btn-lg rounded-pill w-100 py-3 fw-bold">
-                                <i class="bi bi-calendar-check me-2"></i> Book Appointment Now
+                                <i class="bi bi-calendar-check me-2"></i> @T("Book appointment now", "احجز الموعد الآن")
                             </button>
                         </div>
                     </div>
                 </form>
 
                 <div class="text-center mt-4 pt-3 border-top text-muted small">
-                    <i class="bi bi-shield-lock me-1"></i> Your signed-in account protects your booking and medical information. An invoice is generated when the appointment is booked.
+                    <i class="bi bi-shield-lock me-1"></i> @T("Your account protects your booking and medical information. An invoice is created after booking.", "يحمي حسابك بيانات الحجز والمعلومات الطبية، وتُنشأ الفاتورة بعد إتمام الحجز.")
                 </div>
             </div>
         </div>
@@ -120,36 +142,35 @@
     <script>
         (() => {
             const doctor = document.getElementById('DoctorId');
+            const specialty = document.getElementById('specialization-filter');
             const date = document.getElementById('PreferredDate');
             const slots = document.getElementById('available-slots');
-            let initialSelectedSlot = '@(Model.PreferredTime?.ToString(@"hh\:mm"))';
-            async function loadSlots() {
-                slots.innerHTML = '<option value="">Loading available slots…</option>';
-                if (!doctor.value || !date.value) {
-                    slots.innerHTML = '<option value="">Select doctor and date first</option>';
-                    return;
+            const doctorOptions = [...doctor.options].slice(1);
+            function filterDoctors() {
+                const selected = specialty.value;
+                doctorOptions.forEach(option => option.hidden = Boolean(selected) && option.dataset.specialization !== selected);
+                if (doctor.selectedOptions[0]?.hidden) {
+                    doctor.value = '';
+                    slots.innerHTML = '<option value="">@T("Select doctor and date first", "اختر الطبيب والتاريخ أولاً")</option>';
                 }
-                if (date.min && date.value < date.min) {
-                    slots.innerHTML = '<option value="">Past dates cannot be booked</option>';
+            }
+            async function loadSlots() {
+                slots.innerHTML = '<option value="">@T("Loading available slots…", "جارٍ تحميل المواعيد المتاحة…")</option>';
+                if (!doctor.value || !date.value) {
+                    slots.innerHTML = '<option value="">@T("Select doctor and date first", "اختر الطبيب والتاريخ أولاً")</option>';
                     return;
                 }
                 const url = `@Url.Action("AvailableSlots")?doctorId=${encodeURIComponent(doctor.value)}&date=${encodeURIComponent(date.value)}`;
                 const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 const data = response.ok ? await response.json() : [];
-                if (data.length) {
-                    slots.innerHTML = '<option value="">Choose an available slot</option>' + data.map(x => `<option value="${x.value}">${x.label}</option>`).join('');
-                    if (initialSelectedSlot && data.some(x => x.value === initialSelectedSlot)) {
-                        slots.value = initialSelectedSlot;
-                    }
-                    initialSelectedSlot = '';
-                } else {
-                    slots.innerHTML = date.value === date.min
-                        ? '<option value="">No available spots left today</option>'
-                        : '<option value="">No slots available</option>';
-                }
+                slots.innerHTML = data.length
+                    ? '<option value="">@T("Choose an available time", "اختر وقتاً متاحاً")</option>' + data.map(x => `<option value="${x.value}">${x.label}</option>`).join('')
+                    : '<option value="">@T("No slots available", "لا توجد مواعيد متاحة")</option>';
             }
             doctor.addEventListener('change', loadSlots);
+            specialty.addEventListener('change', filterDoctors);
             date.addEventListener('change', loadSlots);
+            filterDoctors();
             if (doctor.value && date.value) loadSlots();
         })();
     </script>

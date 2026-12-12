@@ -6,7 +6,8 @@ public sealed record ClinicSettingsDto(
     string Phone,
     string Address,
     string OpeningHours,
-    bool RequireEmailConfirmation);
+    bool RequireEmailConfirmation,
+    bool AiExaminationEnabled);
 
 public interface IClinicSettingsService
 {

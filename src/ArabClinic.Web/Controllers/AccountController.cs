@@ -3,7 +3,10 @@ using System.Security.Claims;
 
 using ArabClinic.Application.Accounts;
 using ArabClinic.Application.ClinicSettings;
+using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
+using ArabClinic.Domain.Users;
+using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Web.Models.Account;
 
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +18,9 @@ public sealed class AccountController(
     IAccountService accountService,
     ISpecializationService specializationService,
     IAccountMessageSender messageSender,
-    IClinicSettingsService clinicSettingsService) : Controller
+    IClinicSettingsService clinicSettingsService,
+    IDoctorImageStorage doctorImageStorage,
+    ArabClinicDbContext dbContext) : Controller
 {
     [AllowAnonymous]
     [HttpGet]
@@ -168,6 +173,7 @@ public sealed class AccountController(
                 IsApproved = profile.Doctor.IsApproved,
                 Location = profile.Doctor.Location,
                 SlotDurationMinutes = profile.Doctor.SlotDurationMinutes,
+                ImagePath = profile.Doctor.ImagePath,
                 Schedules = profile.Doctor.Schedules.Select(item => new DoctorScheduleEditViewModel
                 {
                     DayOfWeek = item.DayOfWeek,
@@ -246,6 +252,53 @@ public sealed class AccountController(
         return View(model);
     }
 
+    [Authorize(Roles = ClinicRoles.Doctor)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(5_242_880)]
+    public async Task<IActionResult> UploadDoctorImage(IFormFile image, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
+        if (image is null || image.Length is <= 0 or > 5_000_000)
+        {
+            TempData["ProfileError"] = "Choose an image smaller than 5 MB.";
+            return RedirectToAction(nameof(Profile));
+        }
+        var extension = Path.GetExtension(image.FileName).ToLowerInvariant();
+        if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+        {
+            TempData["ProfileError"] = "Doctor photos must be JPG, PNG, or WebP files.";
+            return RedirectToAction(nameof(Profile));
+        }
+        var doctor = await dbContext.Doctors.FindAsync([userId], cancellationToken);
+        if (doctor is null) return NotFound();
+        var oldPath = doctor.ImagePath;
+        await using var stream = image.OpenReadStream();
+        doctor.ImagePath = await doctorImageStorage.SaveAsync(stream, extension, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await doctorImageStorage.DeleteAsync(oldPath, cancellationToken);
+        TempData["ProfileMessage"] = "Your profile photo has been updated.";
+        return RedirectToAction(nameof(Profile));
+    }
+
+    [Authorize(Roles = ClinicRoles.Doctor)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveDoctorImage(CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Challenge();
+        var doctor = await dbContext.Doctors.FindAsync([userId], cancellationToken);
+        if (doctor is null) return NotFound();
+        var oldPath = doctor.ImagePath;
+        doctor.ImagePath = null;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await doctorImageStorage.DeleteAsync(oldPath, cancellationToken);
+        TempData["ProfileMessage"] = "Your profile photo has been removed.";
+        return RedirectToAction(nameof(Profile));
+    }
+
     private async Task PopulateProfileOptionsAsync(AccountProfileViewModel model, AccountProfile profile)
     {
         model.ShowPatientProfile = profile.Patient is not null;
@@ -279,6 +332,7 @@ public sealed class AccountController(
                 IsApproved = profile.Doctor.IsApproved,
                 Location = profile.Doctor.Location,
                 SlotDurationMinutes = profile.Doctor.SlotDurationMinutes,
+                ImagePath = profile.Doctor.ImagePath,
                 Schedules = profile.Doctor.Schedules.Select(item => new DoctorScheduleEditViewModel
                 {
                     DayOfWeek = item.DayOfWeek,
@@ -298,6 +352,7 @@ public sealed class AccountController(
         if (model.Doctor is not null)
         {
             model.Doctor.IsApproved = profile.Doctor?.IsApproved ?? false;
+            model.Doctor.ImagePath = profile.Doctor?.ImagePath;
             if (model.Doctor.Schedules.Count == 0) model.Doctor.Schedules.Add(new DoctorScheduleEditViewModel());
             if (model.Doctor.DaysOff.Count == 0) model.Doctor.DaysOff.Add(new DoctorDayOffEditViewModel());
         }
@@ -342,28 +397,9 @@ public sealed class AccountController(
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    public IActionResult ForgotPassword(ForgotPasswordViewModel model)
     {
-        if (ModelState.IsValid)
-        {
-            var token = await accountService.CreatePasswordResetTokenAsync(model.Email);
-            if (token is not null)
-            {
-                var link = Url.Action(nameof(ResetPassword), "Account",
-                    new { email = model.Email, token }, Request.Scheme)!;
-                try
-                {
-                    await messageSender.SendAsync(model.Email, "Reset your ArabClinic password",
-                        $"<p>Use the following secure link to reset your password:</p><p><a href=\"{link}\">Reset password</a></p>",
-                        cancellationToken);
-                }
-                catch (InvalidOperationException)
-                {
-                    TempData["EmailDeliveryError"] = "Password-reset email delivery is temporarily unavailable. Contact the clinic for help.";
-                }
-            }
-        }
-        return View("ForgotPasswordConfirmation");
+        return RedirectToAction("Contact", "Home", new { subject = "Password reset request" });
     }
 
     [AllowAnonymous, HttpGet]

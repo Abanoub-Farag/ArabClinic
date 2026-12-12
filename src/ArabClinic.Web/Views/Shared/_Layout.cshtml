@@ -9,6 +9,10 @@
     var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     string T(string english, string arabic) => isArabic ? arabic : english;
     var clinicSettings = await ClinicSettingsService.GetAsync(Context.RequestAborted);
+    var localizedOpeningHours = isArabic && clinicSettings.OpeningHours == "Open daily, 8:00 AM–10:00 PM"
+        ? "مفتوح يومياً، من ٨:٠٠ ص إلى ١٠:٠٠ م"
+        : clinicSettings.OpeningHours;
+    var localizedAddress = isArabic && clinicSettings.Address == "Cairo, Egypt" ? "القاهرة، مصر" : clinicSettings.Address;
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
     var notificationUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -52,14 +56,14 @@
                     <i class="bi bi-phone ms-4"><span>@clinicSettings.Phone</span></i>
                 </div>
                 <div class="d-none d-md-flex align-items-center gap-3">
-                    <span><i class="bi bi-clock me-1"></i> @clinicSettings.OpeningHours</span>
+                    <span><i class="bi bi-clock me-1"></i> @localizedOpeningHours</span>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <a asp-controller="Notifications" asp-action="Index" class="text-white text-decoration-none position-relative"><i class="bi bi-bell-fill"></i> @T("Notifications", "الإشعارات") @if (unreadNotifications > 0) { <span class="badge rounded-pill bg-danger">@(unreadNotifications > 99 ? "99+" : unreadNotifications)</span> }</a>
                     }
                     <form asp-controller="Culture" asp-action="Set" method="post" class="d-flex align-items-center m-0">
                         <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
-                        <button name="culture" value="@(isArabic ? "en-US" : "ar-EG")" class="btn btn-sm btn-outline-light rounded-pill py-0 px-2" aria-label="Change language">
+                        <button name="culture" value="@(isArabic ? "en-US" : "ar-EG")" class="btn btn-sm btn-outline-light rounded-pill py-0 px-2" aria-label="@T("Change language", "تغيير اللغة")">
                             <i class="bi bi-translate me-1"></i>@(isArabic ? "English" : "العربية")
                         </button>
                     </form>
@@ -119,38 +123,38 @@
                         <i class="bi bi-heart-pulse-fill text-primary fs-4 me-2"></i>
                         <span class="sitename fw-bold fs-4">@clinicSettings.ClinicName</span>
                     </a>
-                    <p>Coordinated appointments, clinical records, and specialty care in one secure clinic workspace.</p>
+                    <p>@T("Coordinated appointments, clinical records, and specialty care in one secure clinic workspace.", "مواعيد وسجلات طبية ورعاية تخصصية في مساحة عيادة آمنة واحدة.")</p>
                 </div>
                 <div class="col-lg-2 col-6 footer-links">
-                    <h4>Clinical Care</h4>
+                    <h4>@T("Clinical Care", "الرعاية الطبية")</h4>
                     <ul class="list-unstyled">
-                        <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none">Find a Doctor</a></li>
-                        <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none text-muted">Our Doctors</a></li>
-                        <li class="mb-2"><a asp-controller="Departments" asp-action="Index" class="text-decoration-none text-muted">Departments</a></li>
-                        <li class="mb-2"><a asp-controller="Account" asp-action="Login" class="text-decoration-none">Patient Portal</a></li>
+                        <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none">@T("Find a Doctor", "ابحث عن طبيب")</a></li>
+                        <li class="mb-2"><a asp-controller="Doctors" asp-action="Index" class="text-decoration-none text-muted">@T("Our Doctors", "أطباؤنا")</a></li>
+                        <li class="mb-2"><a asp-controller="Departments" asp-action="Index" class="text-decoration-none text-muted">@T("Departments", "التخصصات")</a></li>
+                        <li class="mb-2"><a asp-controller="Account" asp-action="Login" class="text-decoration-none">@T("Patient Portal", "بوابة المريض")</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-2 col-6 footer-links">
                     <h4>ArabClinic</h4>
                     <ul class="list-unstyled">
-                        <li class="mb-2"><a asp-controller="Home" asp-action="Services" class="text-decoration-none text-muted">Services</a></li>
-                        <li class="mb-2"><a asp-controller="Home" asp-action="About" class="text-decoration-none text-muted">About Us</a></li>
-                        <li class="mb-2"><a asp-controller="Home" asp-action="Contact" class="text-decoration-none text-muted">Contact Us</a></li>
-                        <li class="mb-2"><a asp-controller="Home" asp-action="Privacy" class="text-decoration-none text-muted">Privacy</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="Services" class="text-decoration-none text-muted">@T("Services", "الخدمات")</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="About" class="text-decoration-none text-muted">@T("About Us", "من نحن")</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="Contact" class="text-decoration-none text-muted">@T("Contact Us", "تواصل معنا")</a></li>
+                        <li class="mb-2"><a asp-controller="Home" asp-action="Privacy" class="text-decoration-none text-muted">@T("Privacy", "الخصوصية")</a></li>
                     </ul>
                 </div>
                 <div class="col-lg-4 col-md-12 footer-contact">
-                    <h4>Contact Us</h4>
-                    <p>@clinicSettings.Address</p>
-                    <p class="mt-2"><strong>Phone:</strong> <a href="tel:@clinicSettings.Phone">@clinicSettings.Phone</a></p>
-                    <p><strong>Hours:</strong> @clinicSettings.OpeningHours</p>
-                    <p><strong>Email:</strong> @clinicSettings.ContactEmail</p>
+                    <h4>@T("Contact Us", "تواصل معنا")</h4>
+                    <p>@localizedAddress</p>
+                    <p class="mt-2"><strong>@T("Phone:", "الهاتف:")</strong> <a href="tel:@clinicSettings.Phone">@clinicSettings.Phone</a></p>
+                    <p><strong>@T("Hours:", "ساعات العمل:")</strong> @localizedOpeningHours</p>
+                    <p><strong>@T("Email:", "البريد الإلكتروني:")</strong> @clinicSettings.ContactEmail</p>
                 </div>
             </div>
         </div>
         <div class="container copyright text-center py-4 border-top">
-            <p class="mb-1">&copy; @DateTime.UtcNow.Year <strong>@clinicSettings.ClinicName</strong>. All Rights Reserved.</p>
-            <div class="text-muted small">Modern Healthcare Management System</div>
+            <p class="mb-1">&copy; @DateTime.UtcNow.Year <strong>@clinicSettings.ClinicName</strong>. @T("All Rights Reserved.", "جميع الحقوق محفوظة.")</p>
+            <div class="text-muted small">@T("Modern Healthcare Management System", "نظام حديث لإدارة الرعاية الصحية")</div>
             <form asp-controller="Culture" asp-action="Set" method="post" class="mt-2">
                 <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
                 <button name="culture" value="en-US" class="btn btn-sm btn-link">English</button>

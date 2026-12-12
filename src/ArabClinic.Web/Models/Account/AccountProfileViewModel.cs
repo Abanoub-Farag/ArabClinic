@@ -95,6 +95,9 @@ public sealed class PatientProfileViewModel
 
 public sealed class DoctorProfileViewModel
 {
+    [BindNever]
+    public string? ImagePath { get; set; }
+
     [Range(1, int.MaxValue)]
     [Display(Name = "Specialization")]
     public int SpecializationId { get; set; }

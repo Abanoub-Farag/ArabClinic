@@ -36,7 +36,8 @@ public sealed class HomeController(
         return View();
     }
 
-    public IActionResult Contact() => View(new ContactViewModel());
+    [HttpGet]
+    public IActionResult Contact(string? subject = null) => View(new ContactViewModel { Subject = subject?.Trim() ?? string.Empty });
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Contact(ContactViewModel model, CancellationToken cancellationToken)

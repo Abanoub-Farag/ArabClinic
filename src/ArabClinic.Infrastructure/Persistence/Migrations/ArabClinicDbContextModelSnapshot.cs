@@ -156,6 +156,9 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("AiExaminationEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("ClinicName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -296,6 +299,10 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal>("ConsultationFee")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsApproved")
                         .HasColumnType("bit");
@@ -645,6 +652,48 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
                     b.HasIndex("PrescriptionId");
 
                     b.ToTable("PrescriptionItems", (string)null);
+                });
+
+            modelBuilder.Entity("ArabClinic.Domain.MedicalRecords.SymptomAssessmentRecord", b =>
+                {
+                    b.Property<int>("SymptomAssessmentRecordId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SymptomAssessmentRecordId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Guidance")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PossibleCondition")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("SeekEmergencyCare")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SuggestedSpecialization")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("UsedArtificialIntelligence")
+                        .HasColumnType("bit");
+
+                    b.HasKey("SymptomAssessmentRecordId");
+
+                    b.HasIndex("PatientId", "CreatedAt");
+
+                    b.ToTable("SymptomAssessmentRecords", (string)null);
                 });
 
             modelBuilder.Entity("ArabClinic.Domain.Notifications.Notification", b =>
@@ -1187,6 +1236,17 @@ namespace ArabClinic.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Prescription");
+                });
+
+            modelBuilder.Entity("ArabClinic.Domain.MedicalRecords.SymptomAssessmentRecord", b =>
+                {
+                    b.HasOne("ArabClinic.Domain.Patients.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Patient");
                 });
 
             modelBuilder.Entity("ArabClinic.Domain.Notifications.Notification", b =>

@@ -11,4 +11,6 @@ public sealed class ClinicSettingsViewModel
     [Required, StringLength(200)] public string OpeningHours { get; set; } = string.Empty;
     [Display(Name = "Require email confirmation for new accounts")]
     public bool RequireEmailConfirmation { get; set; }
+    [Display(Name = "Enable AI-assisted examination")]
+    public bool AiExaminationEnabled { get; set; }
 }

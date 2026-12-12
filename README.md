@@ -218,6 +218,37 @@ Payments__WebhookSecret
 Payments__Currency
 ```
 
+### Optional Gemini symptom routing
+
+The patient **Examine Yourself** page always has a local rule-based specialty
+fallback. To enable Gemini-assisted routing, keep the API key outside source
+control and configure:
+
+Use ASP.NET Core environment-variable names (`__` represents a configuration
+section separator):
+
+```bash
+export Gemini__Enabled=true
+export Gemini__ApiKey="<your Google AI Studio API key>"
+export Gemini__Model="gemini-2.5-flash"
+dotnet run --project src/ArabClinic.Web
+```
+
+For Docker Compose, copy `.env.example` to `.env`, replace the Gemini values,
+and run `docker compose up --build`. Compose forwards those variables to the
+web container. A plain `dotnet run` does not load `.env` automatically; either
+export the variables as above or load the file into the shell first:
+
+```bash
+set -a
+source .env
+set +a
+dotnet run --project src/ArabClinic.Web
+```
+
+Gemini suggestions are clinic-routing guidance only, not diagnoses. Emergency
+warning signs bypass AI and direct the patient to urgent care.
+
 Local configuration example:
 
 ```bash

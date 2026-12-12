@@ -5,10 +5,12 @@ using ArabClinic.Application.Appointments;
 using ArabClinic.Application.MedicalRecords;
 using ArabClinic.Application.Patients;
 using ArabClinic.Domain.Users;
+using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Web.Models.Patients;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArabClinic.Web.Controllers;
 
@@ -17,7 +19,8 @@ public sealed class PatientsController(
     IPatientService patientService,
     IAppointmentService appointmentService,
     IMedicalVisitReadService medicalVisitReadService,
-    IAccountService accountService) : Controller
+    IAccountService accountService,
+    ArabClinicDbContext db) : Controller
 {
     [Authorize(Roles = ClinicRoles.Admin)]
     public async Task<IActionResult> Index(string? search, CancellationToken cancellationToken)
@@ -50,6 +53,27 @@ public sealed class PatientsController(
         var patients = await patientService.GetArchivedAsync(cancellationToken);
         return View(patients.Select(patient => new PatientListItemViewModel(
             patient.Id, patient.FullName, patient.DateOfBirth, patient.Gender, patient.Address, patient.Allergies)).ToArray());
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = ClinicRoles.Admin)]
+    public async Task<IActionResult> ResetPassword(Guid id, string newPassword, CancellationToken cancellationToken)
+    {
+        var userId = await db.Patients.AsNoTracking()
+            .Where(item => item.Id == id)
+            .Select(item => item.UserId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (userId is null)
+        {
+            TempData["PatientError"] = "This patient does not have a linked login account.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await accountService.AdminResetPasswordAsync(userId, newPassword);
+        TempData[result.Succeeded ? "PatientMessage" : "PatientError"] = result.Succeeded
+            ? "The patient's password was reset and existing sessions were signed out."
+            : string.Join(" ", result.Errors);
+        return RedirectToAction(nameof(Index));
     }
 
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)

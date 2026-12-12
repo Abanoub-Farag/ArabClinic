@@ -22,11 +22,25 @@ public sealed class MedicalRecordsController(
     IPatientService patientService,
     IDoctorService doctorService) : Controller
 {
-    public IActionResult Index()
+    [Authorize(Roles = ClinicRoles.ClinicalStaff)]
+    public async Task<IActionResult> Index(string? search, CancellationToken cancellationToken)
     {
-        // Medical records are opened from the appointment/patient context. Keep
-        // creation as an explicit clinical action instead of the section landing page.
-        return RedirectToAction("Index", "Appointments");
+        IReadOnlyList<PatientDto> patients;
+        if (User.IsInRole(ClinicRoles.Doctor))
+        {
+            var doctorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(doctorId)) return Challenge();
+            patients = await patientService.GetAssignedToDoctorAsync(doctorId, cancellationToken);
+        }
+        else
+        {
+            patients = await patientService.GetAllAsync(cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+            patients = patients.Where(item => item.FullName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        ViewData["Search"] = search;
+        return View(patients);
     }
 
     public async Task<IActionResult> VisitDetails(int id, CancellationToken cancellationToken)

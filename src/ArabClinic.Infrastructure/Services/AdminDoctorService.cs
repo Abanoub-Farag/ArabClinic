@@ -20,7 +20,7 @@ public sealed class AdminDoctorService(UserManager<ApplicationUser> userManager,
             .OrderBy(item => item.User!.FullName).ToListAsync(cancellationToken);
         return items.Select(item => new DoctorDto(item.DoctorId, item.User?.FullName ?? "Doctor", item.User?.Email ?? "",
             item.User?.PhoneNumber, item.SpecializationId, item.Specialization?.Name ?? "General", item.ConsultationFee,
-            item.Location, item.IsApproved, item.SlotDurationMinutes,
+            item.Location, item.IsApproved, item.SlotDurationMinutes, item.ImagePath,
             item.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime, s.WeekPattern)).ToList(),
             item.DaysOff.Select(d => new DoctorDayOffDto(d.DayOffId, d.StartDateTime, d.EndDateTime, d.Reason)).ToList())).ToList();
     }

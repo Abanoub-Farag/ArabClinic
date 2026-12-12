@@ -1,14 +1,33 @@
 @model PatientDetailsViewModel
+@using System.Globalization
 @{
-    ViewData["Title"] = $"{Model.FullName} - Patient Profile";
+    var isArabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    string T(string en, string ar) => isArabic ? ar : en;
+    string Gender(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "male" => "ذكر", "female" => "أنثى", _ => value
+    };
+    string Status(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "completed" => "مكتمل", "scheduled" => "مجدول", "confirmed" => "مؤكد",
+        "cancelled" => "ملغي", "pending" => "قيد الانتظار", "no-show" => "لم يحضر", _ => value
+    };
+    string Specialty(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "neurology" => "المخ والأعصاب", "cardiology" => "القلب والأوعية الدموية",
+        "dermatology" => "الجلدية", "pediatrics" => "طب الأطفال", "orthopedics" => "العظام",
+        "gastroenterology" => "الجهاز الهضمي", "general medicine" => "الباطنة العامة",
+        "general practice" or "general" => "الطب العام", "ophthalmology" or "opt" => "طب العيون", _ => value
+    };
+    ViewData["Title"] = T($"{Model.FullName} - Patient Profile", $"{Model.FullName} - ملف المريض");
     ViewData["BodyClass"] = "patients-page";
 }
 
 <div class="container py-4">
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
-            @if (User.IsInRole("Admin")) { <li class="breadcrumb-item"><a asp-action="Index">Patients</a></li> }
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">@T("Home", "الرئيسية")</a></li>
+            @if (User.IsInRole("Admin")) { <li class="breadcrumb-item"><a asp-action="Index">@T("Patients", "المرضى")</a></li> }
             <li class="breadcrumb-item active" aria-current="page">@Model.FullName</li>
         </ol>
     </nav>
@@ -17,7 +36,7 @@
     {
         <div class="alert alert-success alert-dismissible fade show rounded-4 mb-4" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i> @message
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@T("Close", "إغلاق")"></button>
         </div>
     }
 
@@ -31,17 +50,17 @@
                 <div>
                     <h2 class="fw-bold mb-1">@Model.FullName</h2>
                     <div class="d-flex gap-2">
-                        <span class="badge bg-primary-subtle text-primary">@Model.Gender</span>
-                        <span class="badge bg-light text-muted border">DOB: @Model.DateOfBirth.ToString("dd MMM yyyy")</span>
+                        <span class="badge bg-primary-subtle text-primary">@Gender(Model.Gender)</span>
+                        <span class="badge bg-light text-muted border">@T("Date of birth", "تاريخ الميلاد"): @Model.DateOfBirth.ToString("dd MMM yyyy")</span>
                     </div>
                 </div>
             </div>
             <div class="d-flex gap-2 mt-3 mt-sm-0">
                 <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary rounded-pill px-4">
-                    <i class="bi bi-pencil me-1"></i> Edit Profile
+                    <i class="bi bi-pencil me-1"></i> @T("Edit Profile", "تعديل الملف الشخصي")
                 </a>
                 <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary rounded-pill px-4">
-                    <i class="bi bi-calendar-plus me-1"></i> Book Visit
+                    <i class="bi bi-calendar-plus me-1"></i> @T("Book Visit", "حجز زيارة")
                 </a>
             </div>
         </div>
@@ -50,28 +69,28 @@
     <div class="row g-4 mb-4">
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
-                <h5 class="fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i> Contact & Address</h5>
-                <p class="text-muted small mb-1">Residential Address:</p>
-                <p class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.Address) ? "No address on file" : Model.Address)</p>
+                <h5 class="fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i> @T("Contact & Address", "بيانات الاتصال والعنوان")</h5>
+                <p class="text-muted small mb-1">@T("Residential Address:", "عنوان السكن:")</p>
+                <p class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.Address) ? T("No address on file", "لا يوجد عنوان مسجل") : Model.Address)</p>
                 <hr />
-                <p class="text-muted small mb-1">Patient ID:</p>
+                <p class="text-muted small mb-1">@T("Patient ID:", "رقم المريض:")</p>
                 <p class="font-monospace small">@Model.Id</p>
             </div>
         </div>
 
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
-                <h5 class="fw-bold text-danger mb-3"><i class="bi bi-shield-exclamation me-2"></i> Known Allergies</h5>
+                <h5 class="fw-bold text-danger mb-3"><i class="bi bi-shield-exclamation me-2"></i> @T("Known Allergies", "الحساسيات المعروفة")</h5>
                 @if (string.IsNullOrWhiteSpace(Model.Allergies) || Model.Allergies.Equals("None", StringComparison.OrdinalIgnoreCase))
                 {
                     <div class="alert alert-light border rounded-3 mb-0">
-                        <i class="bi bi-check2 text-success me-1"></i> No recorded adverse drug/food allergies.
+                        <i class="bi bi-check2 text-success me-1"></i> @T("No recorded adverse drug/food allergies.", "لا توجد حساسية مسجلة تجاه أدوية أو أطعمة.")
                     </div>
                 }
                 else
                 {
                     <div class="alert alert-danger rounded-3 mb-0">
-                        <strong><i class="bi bi-exclamation-triangle-fill me-1"></i> Allergy Alert:</strong>
+                        <strong><i class="bi bi-exclamation-triangle-fill me-1"></i> @T("Allergy Alert:", "تنبيه حساسية:")</strong>
                         <p class="mb-0 mt-1">@Model.Allergies</p>
                     </div>
                 }
@@ -80,9 +99,9 @@
 
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
-                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-file-earmark-medical me-2"></i> Medical History</h5>
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-file-earmark-medical me-2"></i> @T("Medical History", "التاريخ الطبي")</h5>
                 <p class="mb-0 text-muted">
-                    @(string.IsNullOrWhiteSpace(Model.MedicalHistory) ? "No recorded chronic conditions or surgical history." : Model.MedicalHistory)
+                    @(string.IsNullOrWhiteSpace(Model.MedicalHistory) ? T("No recorded chronic conditions or surgical history.", "لا توجد أمراض مزمنة أو عمليات جراحية مسجلة.") : Model.MedicalHistory)
                 </p>
             </div>
         </div>
@@ -90,21 +109,21 @@
 
     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h4 class="fw-bold mb-0"><i class="bi bi-clipboard2-pulse text-primary me-2"></i> Clinical Visit History (@(Model.Visits?.Count ?? 0))</h4>
+            <h4 class="fw-bold mb-0"><i class="bi bi-clipboard2-pulse text-primary me-2"></i> @T("Clinical Visit History", "سجل الزيارات الطبية") (@(Model.Visits?.Count ?? 0))</h4>
             @if (User.IsInRole("Doctor") || User.IsInRole("Admin"))
             {
-                <a asp-controller="MedicalRecords" asp-action="CreateVisit" asp-route-patientId="@Model.Id" class="btn btn-primary rounded-pill px-4">Record visit</a>
+                <a asp-controller="MedicalRecords" asp-action="CreateVisit" asp-route-patientId="@Model.Id" class="btn btn-primary rounded-pill px-4">@T("Record visit", "تسجيل زيارة")</a>
             }
         </div>
         @if (Model.Visits is null || Model.Visits.Count == 0)
         {
-            <p class="text-muted mb-0">No clinical visits recorded for this patient.</p>
+            <p class="text-muted mb-0">@T("No clinical visits recorded for this patient.", "لا توجد زيارات طبية مسجلة لهذا المريض.")</p>
         }
         else
         {
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Date</th><th>Doctor</th><th>Summary</th><th>Appointment</th><th></th></tr></thead>
+                    <thead class="table-light"><tr><th>@T("Date", "التاريخ")</th><th>@T("Doctor", "الطبيب")</th><th>@T("Summary", "الملخص")</th><th>@T("Appointment", "الموعد")</th><th></th></tr></thead>
                     <tbody>
                     @foreach (var visit in Model.Visits)
                     {
@@ -113,7 +132,7 @@
                             <td>@visit.DoctorName</td>
                             <td>@(visit.Summary.Length > 120 ? visit.Summary[..120] + "…" : visit.Summary)</td>
                             <td>@(visit.AppointmentId.HasValue ? $"#{visit.AppointmentId}" : "—")</td>
-                            <td class="text-end"><a asp-controller="MedicalRecords" asp-action="VisitDetails" asp-route-id="@visit.MedicalVisitId" class="btn btn-sm btn-outline-primary rounded-pill">Details</a></td>
+                            <td class="text-end"><a asp-controller="MedicalRecords" asp-action="VisitDetails" asp-route-id="@visit.MedicalVisitId" class="btn btn-sm btn-outline-primary rounded-pill">@T("Details", "التفاصيل")</a></td>
                         </tr>
                     }
                     </tbody>
@@ -124,10 +143,10 @@
 
     <!-- Patient Appointments -->
     <div class="card border-0 shadow-sm rounded-4 p-4">
-        <h4 class="fw-bold mb-3"><i class="bi bi-calendar2-check text-primary me-2"></i> Consultation History (@(Model.Appointments?.Count ?? 0))</h4>
+        <h4 class="fw-bold mb-3"><i class="bi bi-calendar2-check text-primary me-2"></i> @T("Consultation History", "سجل الاستشارات") (@(Model.Appointments?.Count ?? 0))</h4>
         @if (Model.Appointments == null || Model.Appointments.Count == 0)
         {
-            <p class="text-muted mb-0">No past or scheduled appointments for this patient.</p>
+            <p class="text-muted mb-0">@T("No past or scheduled appointments for this patient.", "لا توجد مواعيد سابقة أو قادمة لهذا المريض.")</p>
         }
         else
         {
@@ -135,13 +154,13 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Appt #</th>
-                            <th>Doctor</th>
-                            <th>Specialty</th>
-                            <th>Date & Time</th>
-                            <th>Status</th>
-                            <th>Fee</th>
-                            <th class="text-end">Actions</th>
+                            <th>@T("Appt #", "رقم الموعد")</th>
+                            <th>@T("Doctor", "الطبيب")</th>
+                            <th>@T("Specialty", "التخصص")</th>
+                            <th>@T("Date & Time", "التاريخ والوقت")</th>
+                            <th>@T("Status", "الحالة")</th>
+                            <th>@T("Fee", "الرسوم")</th>
+                            <th class="text-end">@T("Actions", "الإجراءات")</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,13 +177,13 @@
                             <tr>
                                 <td class="fw-bold">#@app.AppointmentId</td>
                                 <td>@app.DoctorName</td>
-                                <td><span class="badge bg-light text-dark border">@app.SpecializationName</span></td>
+                                <td><span class="badge bg-light text-dark border">@Specialty(app.SpecializationName)</span></td>
                                 <td>@app.StartDateTime.ToString("MMM dd, yyyy HH:mm")</td>
-                                <td><span class="badge @badgeClass rounded-pill">@app.Status</span></td>
+                                <td><span class="badge @badgeClass rounded-pill">@Status(app.Status)</span></td>
                                 <td class="fw-bold text-primary">@app.ConsultationFee.ToString("C0")</td>
                                 <td class="text-end">
                                     <a asp-controller="Appointments" asp-action="Details" asp-route-id="@app.AppointmentId" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                                        View
+                                        @T("View", "عرض")
                                     </a>
                                 </td>
                             </tr>

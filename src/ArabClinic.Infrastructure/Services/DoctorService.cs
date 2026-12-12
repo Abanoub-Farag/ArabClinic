@@ -98,6 +98,7 @@ public sealed class DoctorService(ArabClinicDbContext dbContext) : IDoctorServic
             d.Location,
             d.IsApproved,
             d.SlotDurationMinutes,
+            d.ImagePath,
             d.Schedules.Select(s => new DoctorScheduleDto(s.ScheduleId, s.DayOfWeek, s.StartTime, s.EndTime, s.WeekPattern)).ToList(),
             d.DaysOff.Select(o => new DoctorDayOffDto(o.DayOffId, o.StartDateTime, o.EndDateTime, o.Reason)).ToList());
 }

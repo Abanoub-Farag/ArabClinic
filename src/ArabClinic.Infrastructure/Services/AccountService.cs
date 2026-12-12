@@ -131,6 +131,7 @@ public sealed class AccountService(
                     doctor.IsApproved,
                     doctor.Location,
                     doctor.SlotDurationMinutes,
+                    doctor.ImagePath,
                     doctor.Schedules.OrderBy(item => item.DayOfWeek).ThenBy(item => item.StartTime)
                         .Select(item => new DoctorScheduleProfile(item.DayOfWeek, item.StartTime, item.EndTime, item.WeekPattern)).ToArray(),
                     doctor.DaysOff.OrderBy(item => item.StartDateTime)

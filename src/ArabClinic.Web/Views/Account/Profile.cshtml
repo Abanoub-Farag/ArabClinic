@@ -6,8 +6,11 @@
 
 <section class="section">
     <div class="container">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-            <div>
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex flex-column flex-lg-row gap-4 justify-content-between align-items-lg-center">
+            <div class="d-flex align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary" style="width:64px;height:64px"><i class="bi bi-person fs-2"></i></span>
+                <div>
                 <h1 class="fw-bold mb-1">My profile</h1>
                 <p class="text-muted mb-0">Manage your account and role-specific profile details.</p>
                 <div class="d-flex gap-2 mt-2">
@@ -15,6 +18,8 @@
                     {
                         <span class="badge bg-primary-subtle text-primary">@role</span>
                     }
+                </div>
+            </div>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
@@ -26,28 +31,29 @@
                 <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill">Back to dashboard</a>
             </div>
         </div>
+        </div>
 
         @if (TempData["ProfileMessage"] is string message)
         {
             <div class="alert alert-success rounded-3" role="status">@message</div>
         }
+        @if (TempData["ProfileError"] is string error)
+        {
+            <div class="alert alert-danger rounded-3" role="alert">@error</div>
+        }
 
-        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div>
-                    <h2 class="h5 fw-bold mb-1">Display theme</h2>
-                    <p class="text-muted mb-0">Choose light or dark mode for your clinic workspace.</p>
-                </div>
-                <div class="btn-group" role="group" aria-label="Display theme">
-                    <button type="button" class="btn btn-outline-primary" data-theme-choice="light" aria-pressed="false">
-                        <i class="bi bi-sun me-1" aria-hidden="true"></i>Light
-                    </button>
-                    <button type="button" class="btn btn-outline-primary" data-theme-choice="dark" aria-pressed="false">
-                        <i class="bi bi-moon-stars me-1" aria-hidden="true"></i>Dark
-                    </button>
+        @if (Model.ShowDoctorProfile && Model.Doctor is not null)
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+                <div class="row g-4 align-items-center">
+                    <div class="col-auto"><img src="@(Model.Doctor.ImagePath ?? Url.Content("~/assets/img/clinic-doctor-illustration.png"))" alt="Doctor profile" class="rounded-4 object-fit-cover border" style="width:140px;height:140px" /></div>
+                    <div class="col"><h2 class="h4 fw-bold">Profile photo</h2><p class="text-muted">Shown on the doctor directory and your public profile. Use JPG, PNG, or WebP up to 5 MB.</p>
+                        <div class="d-flex flex-wrap gap-2"><form asp-action="UploadDoctorImage" method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2"><input name="image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" required /><button class="btn btn-primary">Upload photo</button></form>
+                        @if (!string.IsNullOrWhiteSpace(Model.Doctor.ImagePath)) { <form asp-action="RemoveDoctorImage" method="post"><button class="btn btn-outline-danger">Remove photo</button></form> }</div>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
         <form asp-action="Profile" method="post">
             <div asp-validation-summary="All" class="alert alert-danger"></div>
@@ -156,28 +162,20 @@
                         @for (var i = 0; i < Model.Doctor.Schedules.Count; i++)
                         {
                             <div class="row g-2 align-items-end mb-2 schedule-row">
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <label class="form-label small">Day</label>
                                     <select asp-for="Doctor.Schedules[i].DayOfWeek" class="form-select">
                                         <option value="">Remove schedule</option>
                                         @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }
                                     </select>
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label small">Start</label>
                                     <input name="Doctor.Schedules[@i].StartTime" value="@(Model.Doctor.Schedules[i].StartTime?.ToString(@"hh\:mm"))" type="time" class="form-control" />
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <label class="form-label small">End</label>
                                     <input name="Doctor.Schedules[@i].EndTime" value="@(Model.Doctor.Schedules[i].EndTime?.ToString(@"hh\:mm"))" type="time" class="form-control" />
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small">Frequency</label>
-                                    <select asp-for="Doctor.Schedules[i].WeekPattern" class="form-select">
-                                        <option value="@ScheduleWeekPattern.EveryWeek">Every week</option>
-                                        <option value="@ScheduleWeekPattern.EvenWeeks">Alternating (Week A)</option>
-                                        <option value="@ScheduleWeekPattern.OddWeeks">Alternating (Week B)</option>
-                                    </select>
                                 </div>
                                 <div class="col-md-2"><button type="button" class="btn btn-outline-danger w-100" data-remove-row>Remove</button></div>
                             </div>
@@ -203,10 +201,10 @@
                 </div>
             }
 
-            <div class="d-flex gap-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 sticky-bottom bg-body"><div class="d-flex flex-wrap justify-content-end gap-2">
                 <button type="submit" class="btn btn-primary rounded-pill px-4">Save profile</button>
                 <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
-            </div>
+            </div></div>
         </form>
     </div>
 </section>
@@ -215,10 +213,9 @@
 {
     <template id="schedule-template">
         <div class="row g-2 align-items-end mb-2 schedule-row">
-            <div class="col-md-3"><label class="form-label small">Day</label><select name="Doctor.Schedules[__index__].DayOfWeek" class="form-select"><option value="">Choose day</option>@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }</select></div>
-            <div class="col-md-2"><label class="form-label small">Start</label><input name="Doctor.Schedules[__index__].StartTime" type="time" class="form-control" /></div>
-            <div class="col-md-2"><label class="form-label small">End</label><input name="Doctor.Schedules[__index__].EndTime" type="time" class="form-control" /></div>
-            <div class="col-md-3"><label class="form-label small">Frequency</label><select name="Doctor.Schedules[__index__].WeekPattern" class="form-select"><option value="@ScheduleWeekPattern.EveryWeek">Every week</option><option value="@ScheduleWeekPattern.EvenWeeks">Alternating (Week A)</option><option value="@ScheduleWeekPattern.OddWeeks">Alternating (Week B)</option></select></div>
+            <div class="col-md-4"><label class="form-label small">Day</label><select name="Doctor.Schedules[__index__].DayOfWeek" class="form-select"><option value="">Choose day</option>@foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>()) { <option value="@day">@day</option> }</select></div>
+            <div class="col-md-3"><label class="form-label small">Start</label><input name="Doctor.Schedules[__index__].StartTime" type="time" class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label small">End</label><input name="Doctor.Schedules[__index__].EndTime" type="time" class="form-control" /></div>
             <div class="col-md-2"><button type="button" class="btn btn-outline-danger w-100" data-remove-row>Remove</button></div>
         </div>
     </template>

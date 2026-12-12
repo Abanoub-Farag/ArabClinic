@@ -53,6 +53,26 @@ public sealed class RouteTests : IClassFixture<ArabClinicWebApplicationFactory>
         Assert.Equal("/Account/Login", response.Headers.Location.AbsolutePath);
     }
 
+    [Fact]
+    public async Task ExamineYourselfRequiresAuthentication()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync("/ExamineYourself");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/Account/Login", response.Headers.Location?.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task DoctorsPageDoesNotRenderTheChooseDoctorHeaderButton()
+    {
+        using var response = await _client.GetAsync("/Doctors");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.IsSuccessStatusCode, html);
+        Assert.DoesNotContain(">Choose a doctor</a>", html, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("/")]
     [InlineData("/Doctors")]

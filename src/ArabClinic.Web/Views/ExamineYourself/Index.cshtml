@@ -1,0 +1,92 @@
+@model SymptomAssessmentViewModel
+@using System.Globalization
+@{
+    var isArabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    string T(string en, string ar) => isArabic ? ar : en;
+    ViewData["Title"] = T("Examine Yourself", "افحص نفسك");
+    ViewData["BodyClass"] = "triage-page";
+    string LocalizeSpecialty(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "neurology" => "المخ والأعصاب",
+        "cardiology" => "القلب والأوعية الدموية",
+        "dermatology" => "الجلدية",
+        "pediatrics" => "طب الأطفال",
+        "orthopedics" => "العظام",
+        "gastroenterology" => "الجهاز الهضمي",
+        "general medicine" => "الباطنة العامة",
+        "general practice" or "general" => "الطب العام",
+        "ophthalmology" or "opt" => "طب العيون",
+        "emergency medicine" => "طب الطوارئ",
+        _ => value
+    };
+}
+
+<div class="container py-4">
+    <div class="row g-4 justify-content-center">
+        <div class="col-xl-8">
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="p-4 p-lg-5 bg-primary-subtle">
+                    <span class="badge bg-primary mb-3">@T("Guided clinic routing", "توجيهك إلى التخصص المناسب")</span>
+                    <h1 class="fw-bold">@T("Examine Yourself", "افحص نفسك")</h1>
+                    <p class="mb-0">@T("Tell us what you feel and we will suggest a suitable specialty—not a diagnosis.", "أخبرنا بما تشعر به لنقترح التخصص المناسب، وليس لتقديم تشخيص طبي.")</p>
+                </div>
+                <div class="p-4 p-lg-5">
+                    <div class="alert alert-warning"><strong>@T("Not for emergencies.", "هذه الأداة ليست للطوارئ.")</strong> @T("If you may be in immediate danger, contact local emergency services now.", "إذا كنت في خطر فوري، اتصل بخدمات الطوارئ المحلية الآن.")</div>
+                    <form method="post">
+                        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+                        <div class="mb-4"><label asp-for="Symptoms" class="form-label fw-semibold">@T("What symptoms are you experiencing?", "ما الأعراض التي تشعر بها؟")</label><textarea asp-for="Symptoms" rows="5" class="form-control" placeholder="@T("For example: headache, dizziness, rash, or stomach pain", "مثال: صداع أو دوخة أو طفح جلدي أو ألم بالمعدة")"></textarea></div>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6"><label asp-for="Duration" class="form-label fw-semibold">@T("How long have you had these symptoms?", "منذ متى بدأت هذه الأعراض؟")</label><input asp-for="Duration" class="form-control" placeholder="@T("For example: 3 days", "مثال: منذ ٣ أيام")" /></div>
+                            <div class="col-md-6"><label asp-for="Severity" class="form-label fw-semibold">@T("Severity", "شدة الأعراض")</label><select asp-for="Severity" class="form-select"><option value="Mild">@T("Mild", "خفيفة")</option><option value="Moderate">@T("Moderate", "متوسطة")</option><option value="Severe">@T("Severe", "شديدة")</option></select></div>
+                            <div class="col-12"><label asp-for="ExistingConditions" class="form-label fw-semibold">@T("Existing conditions or medicines (optional)", "أمراض مزمنة أو أدوية حالية (اختياري)")</label><textarea asp-for="ExistingConditions" rows="2" class="form-control"></textarea></div>
+                        </div>
+                        <div class="form-check border rounded-3 p-3 ps-5 mb-4"><input asp-for="HasEmergencyWarningSigns" class="form-check-input" /><label asp-for="HasEmergencyWarningSigns" class="form-check-label">@T("I have severe chest pain, major breathing difficulty, fainting, heavy bleeding, or sudden weakness", "أعاني ألماً شديداً بالصدر أو صعوبة شديدة في التنفس أو إغماء أو نزيفاً شديداً أو ضعفاً مفاجئاً")</label></div>
+                        @if (Model.AiExaminationAvailable)
+                        {
+                            <div class="form-check border rounded-3 p-3 ps-5 mb-4"><input asp-for="AllowArtificialIntelligence" class="form-check-input" /><label asp-for="AllowArtificialIntelligence" class="form-check-label">@T("I agree to send these symptom answers to the configured Gemini service", "أوافق على إرسال إجابات الأعراض إلى خدمة Gemini المُعدّة")</label><div class="form-text">@T("Optional. Your name and account details are never sent. Leave unchecked to use local rules.", "اختياري. لن يُرسل اسمك أو بيانات حسابك. اتركه دون تحديد لاستخدام القواعد المحلية.")</div></div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-info mb-4"><i class="bi bi-diagram-3 me-2"></i>@T("AI examination is disabled by the clinic. This assessment will use local rules.", "الفحص بالذكاء الاصطناعي معطّل من إعدادات العيادة. سيستخدم هذا التقييم القواعد المحلية.")</div>
+                        }
+                        <button class="btn btn-primary btn-lg rounded-pill px-5"><i class="bi bi-clipboard2-pulse me-2"></i>@T("Suggest a specialty", "اقترح التخصص المناسب")</button>
+                    </form>
+                </div>
+            </div>
+
+            @if (Model.Result is not null)
+            {
+                var isSuccess = Model.Result.Status == "SUCCESS";
+                var isClarification = Model.Result.Status == "CLARIFICATION_REQUIRED";
+                var isInvalid = Model.Result.Status == "INVALID_INPUT";
+                <div class="card border-0 shadow-sm rounded-4 p-4 p-lg-5 mt-4 @(Model.Result.SeekEmergencyCare ? "border border-danger" : "")">
+                    <div class="d-flex align-items-start gap-3"><span class="fs-2 @(Model.Result.SeekEmergencyCare ? "text-danger" : "text-primary")"><i class="bi @(Model.Result.SeekEmergencyCare ? "bi-exclamation-triangle-fill" : "bi-heart-pulse")"></i></span><div>
+                        @if (isSuccess)
+                        {
+                            <small class="text-muted">@(isArabic ? "التخصص المقترح" : "Suggested specialty")</small><h2 class="h3">@LocalizeSpecialty(Model.Result.SuggestedSpecialization)</h2>
+                        }
+                        else
+                        {
+                            <h2 class="h3">@(Model.Result.SeekEmergencyCare
+                                ? T("Seek emergency care now", "اطلب الرعاية الطارئة الآن")
+                                : isInvalid ? T("Enter medical symptoms", "أدخل أعراضاً طبية")
+                                : T("More information is needed", "نحتاج إلى معلومات إضافية"))</h2>
+                        }
+                        <p><strong>@(isArabic ? "سبب التوجيه:" : "Routing reason:")</strong> @Model.Result.PossibleCondition</p><p>@Model.Result.Guidance</p>
+                        @if (isClarification && !string.IsNullOrWhiteSpace(Model.Result.ClarificationQuestion))
+                        {
+                            <div class="alert alert-info mb-3"><strong>@T("Please clarify:", "يرجى التوضيح:")</strong> @Model.Result.ClarificationQuestion</div>
+                        }
+                        <p class="small text-muted">@(Model.Result.UsedArtificialIntelligence
+                            ? (isArabic ? "اقتراح بمساعدة الذكاء الاصطناعي" : "AI-assisted suggestion")
+                            : (isArabic ? "اقتراح بالقواعد الثابتة" : "Rule-based suggestion")) · @(isArabic ? "هذه النتيجة ليست تشخيصاً طبياً." : "This result is not a medical diagnosis.")</p>
+                        @if (isSuccess && !Model.Result.SeekEmergencyCare && Model.Result.SpecializationId.HasValue)
+                        { <a asp-controller="Appointments" asp-action="Create" asp-route-specializationId="@Model.Result.SpecializationId" class="btn btn-primary rounded-pill">@(isArabic ? "احجز في هذا التخصص" : "Book this specialty")</a> }
+                    </div></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

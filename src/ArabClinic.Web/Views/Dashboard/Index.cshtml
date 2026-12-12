@@ -1,18 +1,108 @@
 @model DashboardViewModel
 @using ArabClinic.Domain.Users
-@{ ViewData["Title"] = "Dashboard"; }
+@using System.Globalization
+@{
+    var isArabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    string T(string en, string ar) => isArabic ? ar : en;
+    string MetricLabel(string label) => !isArabic ? label : label switch
+    {
+        "Active patients" => "المرضى النشطون", "Active doctors" => "الأطباء النشطون",
+        "Appointments today" => "مواعيد اليوم", "Outstanding billing" => "الفواتير المستحقة",
+        "Awaiting confirmation" => "بانتظار التأكيد", "Assigned patients" => "المرضى المسندون",
+        "Clinical workspace" => "مساحة العمل الطبية", _ => label
+    };
+    string RoleName(string role) => !isArabic ? role : role switch
+    {
+        ClinicRoles.Patient => "المريض", ClinicRoles.Doctor => "الطبيب", ClinicRoles.Admin => "الإدارة", _ => role
+    };
+    ViewData["Title"] = T("Dashboard", "لوحة التحكم");
+}
+
 <div class="container py-3">
-    <div class="workspace-toolbar"><div><span class="badge bg-primary-subtle text-primary mb-2">@Model.Role workspace</span><h1>Welcome back</h1><p>Here is what needs your attention today.</p></div>@if(Model.Role==ClinicRoles.Patient){<a asp-controller="Appointments" asp-action="Create" class="btn btn-primary rounded-pill px-4"><i class="bi bi-calendar-plus me-1"></i>Book appointment</a>}else if(Model.Role==ClinicRoles.Admin){<a asp-controller="Analytics" asp-action="Index" class="btn btn-outline-primary rounded-pill px-4"><i class="bi bi-graph-up me-1"></i>View reports</a>}else{<a asp-controller="Appointments" asp-action="Calendar" class="btn btn-primary rounded-pill px-4"><i class="bi bi-calendar3 me-1"></i>Open calendar</a>}</div>
-    <div class="row g-3 mb-4">
-        @foreach(var metric in new[]{(Model.PrimaryLabel,Model.PrimaryCount.ToString(),"bi-calendar-check","metric-blue"),(Model.SecondaryLabel,Model.SecondaryCount.ToString(),"bi-hourglass-split","metric-violet"),(Model.TertiaryLabel,Model.TertiaryCount.ToString(),"bi-people","metric-green"),(Model.FinancialLabel,Model.Role==ClinicRoles.Doctor?"Ready":Model.FinancialValue.ToString("C0"),"bi-wallet2","metric-amber")})
-        {<div class="col-sm-6 col-xl-3"><div class="card border-0 rounded-4 p-4 dashboard-metric @metric.Item4"><div class="d-flex justify-content-between align-items-start"><div><small>@metric.Item1</small><strong>@metric.Item2</strong></div><span><i class="bi @metric.Item3"></i></span></div></div></div>}
+    <div class="workspace-toolbar">
+        <div>
+            <span class="badge bg-primary-subtle text-primary mb-2">@T($"{Model.Role} workspace", $"مساحة عمل {RoleName(Model.Role)}")</span>
+            <h1>@T("Welcome back", "مرحباً بعودتك")</h1>
+            <p>@T("Here is what needs your attention today.", "إليك ما يحتاج إلى اهتمامك اليوم.")</p>
+        </div>
+        @if (Model.Role == ClinicRoles.Patient)
+        { <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary rounded-pill px-4"><i class="bi bi-calendar-plus me-1"></i>@T("Book appointment", "حجز موعد")</a> }
+        else if (Model.Role == ClinicRoles.Admin)
+        { <a asp-controller="Analytics" asp-action="Index" class="btn btn-outline-primary rounded-pill px-4"><i class="bi bi-graph-up me-1"></i>@T("View reports", "عرض التقارير")</a> }
+        else
+        { <a asp-controller="Appointments" asp-action="Calendar" class="btn btn-primary rounded-pill px-4"><i class="bi bi-calendar3 me-1"></i>@T("Open calendar", "فتح التقويم")</a> }
     </div>
+
+    @if (Model.Role == ClinicRoles.Patient && Model.PatientInsights is not null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card border-0 rounded-4 p-4 h-100 dashboard-metric metric-blue">
+                <small>@T("Last checkup", "آخر فحص")</small>
+                <strong class="fs-4">@(Model.PatientInsights.DaysSinceLastCheckup.HasValue ? T($"{Model.PatientInsights.DaysSinceLastCheckup} days ago", $"منذ {Model.PatientInsights.DaysSinceLastCheckup} يوم") : T("No checkup yet", "لا يوجد فحص سابق"))</strong>
+                @if (Model.PatientInsights.LastCheckupDate.HasValue) { <span class="metric-meta text-muted small">@Model.PatientInsights.LastCheckupDate.Value.ToString("dd MMM yyyy")</span> }
+            </div></div>
+            <div class="col-md-4"><div class="card border-0 rounded-4 p-4 h-100 dashboard-metric metric-violet">
+                <small>@T("Upcoming appointment", "الموعد القادم")</small>
+                <strong class="fs-4">@(Model.PatientInsights.UpcomingAppointmentDate?.ToString("dd MMM, hh:mm tt") ?? T("No upcoming visit", "لا يوجد موعد قادم"))</strong>
+                @if (!string.IsNullOrWhiteSpace(Model.PatientInsights.UpcomingDoctorName)) { <span class="metric-meta text-muted small">@T($"with {Model.PatientInsights.UpcomingDoctorName}", $"مع {Model.PatientInsights.UpcomingDoctorName}")</span> }
+            </div></div>
+            <div class="col-md-4"><div class="card border-0 rounded-4 p-4 h-100 dashboard-metric metric-green">
+                <small>@T("Recent examination result", "أحدث نتيجة فحص")</small>
+                <strong class="fs-5">@(Model.PatientInsights.RecentExaminationResult ?? T("No examination result yet", "لا توجد نتيجة فحص بعد"))</strong>
+                @if (Model.PatientInsights.RecentExaminationDate.HasValue) { <span class="metric-meta text-muted small">@T($"Recorded {Model.PatientInsights.RecentExaminationDate.Value:dd MMM yyyy}", $"سُجلت في {Model.PatientInsights.RecentExaminationDate.Value:dd MMM yyyy}")</span> }
+            </div></div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+            @foreach (var metric in new[]
+            {
+                (MetricLabel(Model.PrimaryLabel), Model.PrimaryCount.ToString(), "bi-calendar-check", "metric-blue"),
+                (MetricLabel(Model.SecondaryLabel), Model.SecondaryCount.ToString(), "bi-hourglass-split", "metric-violet"),
+                (MetricLabel(Model.TertiaryLabel), Model.TertiaryCount.ToString(), "bi-people", "metric-green"),
+                (MetricLabel(Model.FinancialLabel), Model.Role == ClinicRoles.Doctor ? T("Ready", "جاهز") : Model.FinancialValue.ToString("C0"), "bi-wallet2", "metric-amber")
+            })
+            { <div class="col-sm-6 col-xl-3"><div class="card border-0 rounded-4 p-4 dashboard-metric @metric.Item4"><div class="d-flex justify-content-between align-items-start"><div><small>@metric.Item1</small><strong>@metric.Item2</strong></div><span class="metric-icon"><i class="bi @metric.Item3"></i></span></div></div></div> }
+        </div>
+    }
+
     <div class="row g-4">
-        <div class="col-xl-8"><div class="card border-0 rounded-4 p-4 h-100"><div class="d-flex justify-content-between align-items-center mb-4"><div><h2 class="h4 mb-1">Quick actions</h2><p class="text-muted mb-0">Common tasks for your @Model.Role.ToLowerInvariant() workflow.</p></div></div><div class="row g-3">
-        @if(Model.Role==ClinicRoles.Patient){<div class="col-md-6"><a class="portal-action-tile" asp-controller="Doctors" asp-action="Index"><i class="bi bi-search"></i><span><strong>Find a doctor</strong><small>Browse specialists and availability</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar2-check"></i><span><strong>My appointments</strong><small>Review or reschedule bookings</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="MyProfile"><i class="bi bi-file-medical"></i><span><strong>Medical records</strong><small>View visits and prescriptions</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Invoices" asp-action="My"><i class="bi bi-receipt"></i><span><strong>Invoices</strong><small>Review balances and payments</small></span><i class="bi bi-chevron-right"></i></a></div>}
-        else if(Model.Role==ClinicRoles.Doctor){<div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar2-check"></i><span><strong>Manage appointments</strong><small>Confirm and complete visits</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="Assigned"><i class="bi bi-people"></i><span><strong>Assigned patients</strong><small>Open clinical histories</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="MedicalRecords" asp-action="CreateVisit"><i class="bi bi-clipboard2-pulse"></i><span><strong>Document a visit</strong><small>Create a clinical record</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Doctors" asp-action="Schedule"><i class="bi bi-clock-history"></i><span><strong>Availability</strong><small>Manage hours and leave</small></span><i class="bi bi-chevron-right"></i></a></div>}
-        else{<div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="Index"><i class="bi bi-people"></i><span><strong>Patient directory</strong><small>Manage profiles and access</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="AdminDoctors" asp-action="Index"><i class="bi bi-person-badge"></i><span><strong>Doctor management</strong><small>Accounts, access, and approvals</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Calendar"><i class="bi bi-calendar3"></i><span><strong>Clinic calendar</strong><small>Coordinate daily appointments</small></span><i class="bi bi-chevron-right"></i></a></div><div class="col-md-6"><a class="portal-action-tile" asp-controller="Operations" asp-action="Contacts"><i class="bi bi-inbox"></i><span><strong>Contact inbox</strong><small>Respond to public enquiries</small></span><i class="bi bi-chevron-right"></i></a></div>}
-        </div></div></div>
-        <div class="col-xl-4"><div class="card border-0 rounded-4 p-4 h-100"><h2 class="h4">Workspace guide</h2><p class="text-muted">Your navigation now contains only the tools relevant to your role.</p><div class="portal-guide-list"><div><i class="bi bi-shield-check"></i><span><strong>Secure by role</strong><small>Server authorization remains enforced</small></span></div><div><i class="bi bi-translate"></i><span><strong>Arabic and English</strong><small>Use the top-bar language control</small></span></div><div><i class="bi bi-moon-stars"></i><span><strong>Comfortable viewing</strong><small>Light and dark themes are available</small></span></div></div></div></div>
+        <div class="col-xl-8"><div class="card border-0 rounded-4 p-4 h-100">
+            <div class="mb-4"><h2 class="h4 mb-1">@T("Quick actions", "إجراءات سريعة")</h2><p class="text-muted mb-0">@T($"Common tasks for your {Model.Role.ToLowerInvariant()} workflow.", $"المهام الشائعة لمساحة عمل {RoleName(Model.Role)}.")</p></div>
+            <div class="row g-3">
+                @if (Model.Role == ClinicRoles.Patient)
+                {
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="ExamineYourself" asp-action="Index"><i class="bi bi-clipboard2-pulse"></i><span><strong>@T("Examine Yourself", "افحص نفسك")</strong><small>@T("Describe symptoms and find a suitable specialty", "صف أعراضك واعرف التخصص المناسب")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Doctors" asp-action="Index"><i class="bi bi-search"></i><span><strong>@T("Find a doctor", "ابحث عن طبيب")</strong><small>@T("Browse specialists and availability", "تصفح الأطباء والمواعيد المتاحة")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar2-check"></i><span><strong>@T("My appointments", "مواعيدي")</strong><small>@T("Review or reschedule bookings", "راجع حجوزاتك أو غيّر موعدها")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="MyProfile"><i class="bi bi-file-medical"></i><span><strong>@T("Medical records", "السجلات الطبية")</strong><small>@T("View visits and prescriptions", "عرض الزيارات والوصفات الطبية")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Invoices" asp-action="My"><i class="bi bi-receipt"></i><span><strong>@T("Invoices", "الفواتير")</strong><small>@T("Review balances and payments", "راجع المستحقات والمدفوعات")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                }
+                else if (Model.Role == ClinicRoles.Doctor)
+                {
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar2-check"></i><span><strong>@T("Manage appointments", "إدارة المواعيد")</strong><small>@T("Confirm and complete visits", "تأكيد الزيارات وإكمالها")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="Assigned"><i class="bi bi-people"></i><span><strong>@T("Assigned patients", "المرضى المسندون")</strong><small>@T("Open clinical histories", "فتح السجلات الطبية")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="MedicalRecords" asp-action="CreateVisit"><i class="bi bi-clipboard2-pulse"></i><span><strong>@T("Document a visit", "تسجيل زيارة")</strong><small>@T("Create a clinical record", "إنشاء سجل طبي")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Doctors" asp-action="Schedule"><i class="bi bi-clock-history"></i><span><strong>@T("Availability", "أوقات التوفر")</strong><small>@T("Manage hours and leave", "إدارة ساعات العمل والإجازات")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                }
+                else
+                {
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Patients" asp-action="Index"><i class="bi bi-people"></i><span><strong>@T("Patient directory", "دليل المرضى")</strong><small>@T("Manage profiles and access", "إدارة الملفات والصلاحيات")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="AdminDoctors" asp-action="Index"><i class="bi bi-person-badge"></i><span><strong>@T("Doctor management", "إدارة الأطباء")</strong><small>@T("Accounts, access, and approvals", "الحسابات والصلاحيات والموافقات")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Appointments" asp-action="Calendar"><i class="bi bi-calendar3"></i><span><strong>@T("Clinic calendar", "تقويم العيادة")</strong><small>@T("Coordinate daily appointments", "تنظيم المواعيد اليومية")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                    <div class="col-md-6"><a class="portal-action-tile" asp-controller="Operations" asp-action="Contacts"><i class="bi bi-inbox"></i><span><strong>@T("Contact inbox", "صندوق الرسائل")</strong><small>@T("Respond to public enquiries", "الرد على استفسارات الزوار")</small></span><i class="bi bi-chevron-right"></i></a></div>
+                }
+            </div>
+        </div></div>
+        <div class="col-xl-4"><div class="card border-0 rounded-4 p-4 h-100">
+            <h2 class="h4">@T("Workspace guide", "دليل مساحة العمل")</h2>
+            <p class="text-muted">@T("Your navigation contains only the tools relevant to your role.", "تحتوي قائمة التنقل على الأدوات المناسبة لدورك فقط.")</p>
+            <div class="portal-guide-list">
+                <div><i class="bi bi-shield-check"></i><span><strong>@T("Secure by role", "حماية حسب الدور")</strong><small>@T("Server authorization remains enforced", "تُطبق صلاحيات الوصول على الخادم")</small></span></div>
+                <div><i class="bi bi-translate"></i><span><strong>@T("Arabic and English", "العربية والإنجليزية")</strong><small>@T("Use the top-bar language control", "استخدم زر اللغة في الشريط العلوي")</small></span></div>
+                <div><i class="bi bi-moon-stars"></i><span><strong>@T("Comfortable viewing", "عرض مريح")</strong><small>@T("Light and dark themes are available", "الوضعان الفاتح والداكن متاحان")</small></span></div>
+            </div>
+        </div></div>
     </div>
 </div>

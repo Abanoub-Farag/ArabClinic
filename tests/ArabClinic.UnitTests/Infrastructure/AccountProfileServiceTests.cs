@@ -75,6 +75,22 @@ public sealed class AccountProfileServiceTests
     }
 
     [Fact]
+    public async Task AdminPasswordResetChangesPasswordAndInvalidatesExistingSessions()
+    {
+        await using var test = await TestContext.CreateAsync();
+        var user = await test.CreatePatientAsync("admin-reset@test.local");
+        var originalSecurityStamp = user.SecurityStamp;
+
+        var result = await test.Service.AdminResetPasswordAsync(user.Id, "Temporary-Password456!");
+
+        Assert.True(result.Succeeded);
+        var updated = await test.UserManager.FindByIdAsync(user.Id);
+        Assert.NotNull(updated);
+        Assert.True(await test.UserManager.CheckPasswordAsync(updated, "Temporary-Password456!"));
+        Assert.NotEqual(originalSecurityStamp, updated.SecurityStamp);
+    }
+
+    [Fact]
     public async Task EmailConfirmationTokenConfirmsTheAddress()
     {
         await using var test = await TestContext.CreateAsync();

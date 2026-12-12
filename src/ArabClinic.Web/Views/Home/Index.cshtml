@@ -1,5 +1,27 @@
+@using System.Globalization
 @{
-    ViewData["Title"] = "Compassionate Healthcare & Modern Clinic";
+    var isArabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+    string T(string en, string ar) => isArabic ? ar : en;
+    string SpecialtyName(string value) => !isArabic ? value : value.ToLowerInvariant() switch
+    {
+        "cardiology" => "القلب والأوعية الدموية", "neurology" => "المخ والأعصاب",
+        "orthopedics" => "العظام", "pediatrics" => "طب الأطفال", "dermatology" => "الجلدية",
+        "ophthalmology" or "opt" => "طب العيون", "general practice" or "general" => "الطب العام", _ => value
+    };
+    string SpecialtyDescription(string name, string? description) => !isArabic ? description ?? string.Empty : name.ToLowerInvariant() switch
+    {
+        "cardiology" => "رعاية متقدمة لصحة القلب وضغط الدم والوقاية من أمراض القلب.",
+        "neurology" => "رعاية شاملة للمخ والأعصاب والعمود الفقري وعلاج الصداع النصفي.",
+        "orthopedics" => "علاج العظام والمفاصل وإصابات الملاعب وتأهيل الجهاز الحركي.",
+        "pediatrics" => "رعاية صحية متكاملة للرضع والأطفال والمراهقين ومتابعة النمو والتطعيمات.",
+        "dermatology" => "علاج أمراض الجلد وحب الشباب والإكزيما والعلاجات الجلدية المتقدمة.",
+        "ophthalmology" or "opt" => "فحوصات النظر وعلاج المياه البيضاء وصحة الشبكية.",
+        "general practice" or "general" => "رعاية أولية وفحوصات دورية ومتابعة الأمراض المزمنة.", _ => description ?? string.Empty
+    };
+    string Location(string value) => !isArabic ? value : value
+        .Replace("Building", "مبنى", StringComparison.OrdinalIgnoreCase)
+        .Replace("Clinic", "عيادة", StringComparison.OrdinalIgnoreCase);
+    ViewData["Title"] = T("Compassionate Healthcare & Modern Clinic", "رعاية صحية متطورة بلمسة إنسانية");
     ViewData["BodyClass"] = "index-page";
     var specializations = ViewBag.Specializations as IReadOnlyList<SpecializationDto> ?? [];
     var doctors = ViewBag.Doctors as IReadOnlyList<DoctorDto> ?? [];
@@ -12,40 +34,40 @@
             <div class="col-lg-6">
                 <div class="hero-content">
                     <div class="trust-badges mb-4 d-flex gap-3 flex-wrap" data-aos="fade-right" data-aos-delay="200">
-                        <span class="badge bg-primary-subtle text-primary py-2 px-3 rounded-pill fw-medium"><i class="bi bi-shield-check me-1"></i> ISO Accredited Clinic</span>
-                        <span class="badge bg-success-subtle text-success py-2 px-3 rounded-pill fw-medium"><i class="bi bi-clock me-1"></i> 24/7 Emergency Care</span>
-                        <span class="badge bg-warning-subtle text-dark py-2 px-3 rounded-pill fw-medium"><i class="bi bi-star-fill text-warning me-1"></i> 4.9/5 Patient Satisfaction</span>
+                        <span class="badge bg-primary-subtle text-primary py-2 px-3 rounded-pill fw-medium"><i class="bi bi-shield-check me-1"></i> @T("ISO Accredited Clinic", "عيادة معتمدة وفق معايير ISO")</span>
+                        <span class="badge bg-success-subtle text-success py-2 px-3 rounded-pill fw-medium"><i class="bi bi-clock me-1"></i> @T("24/7 Emergency Care", "رعاية طوارئ على مدار الساعة")</span>
+                        <span class="badge bg-warning-subtle text-dark py-2 px-3 rounded-pill fw-medium"><i class="bi bi-star-fill text-warning me-1"></i> @T("4.9/5 Patient Satisfaction", "رضا المرضى ٤٫٩/٥")</span>
                     </div>
 
                     <h1 class="display-5 fw-bold mb-3" data-aos="fade-right" data-aos-delay="300">
-                        Excellence in <span class="text-primary">Healthcare</span> With Compassionate Care
+                        @T("Excellence in", "التميّز في") <span class="text-primary">@T("Healthcare", "الرعاية الصحية")</span> @T("With Compassionate Care", "برعاية إنسانية")
                     </h1>
 
                     <p class="lead text-secondary mb-4" data-aos="fade-right" data-aos-delay="400">
-                        ArabClinic brings expert physicians, streamlined appointments, integrated electronic medical records, and transparent billing together in one harmonious experience.
+                        @T("ArabClinic brings expert physicians, streamlined appointments, integrated electronic medical records, and transparent billing together in one harmonious experience.", "يجمع عرب كلينيك بين الأطباء الخبراء والمواعيد السلسة والسجلات الطبية الإلكترونية المتكاملة والفوترة الواضحة في تجربة واحدة متناسقة.")
                     </p>
 
                     <div class="d-flex flex-wrap gap-3 mb-4" data-aos="fade-right" data-aos-delay="500">
                         <div class="border rounded-3 p-3 bg-light text-center min-w-100">
                             <h3 class="fw-bold text-primary mb-0">15+</h3>
-                            <small class="text-muted">Years Experience</small>
+                            <small class="text-muted">@T("Years Experience", "سنوات من الخبرة")</small>
                         </div>
                         <div class="border rounded-3 p-3 bg-light text-center min-w-100">
                             <h3 class="fw-bold text-primary mb-0">5,000+</h3>
-                            <small class="text-muted">Patients Treated</small>
+                            <small class="text-muted">@T("Patients Treated", "مرضى تم علاجهم")</small>
                         </div>
                         <div class="border rounded-3 p-3 bg-light text-center min-w-100">
                             <h3 class="fw-bold text-primary mb-0">50+</h3>
-                            <small class="text-muted">Medical Specialists</small>
+                            <small class="text-muted">@T("Medical Specialists", "أطباء متخصصون")</small>
                         </div>
                     </div>
 
                     <div class="d-flex flex-wrap gap-3" data-aos="fade-right" data-aos-delay="600">
                         <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary btn-lg rounded-pill px-4">
-                            <i class="bi bi-calendar-check me-2"></i> Book Appointment Now
+                            <i class="bi bi-calendar-check me-2"></i> @T("Book Appointment Now", "احجز موعداً الآن")
                         </a>
                         <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-primary btn-lg rounded-pill px-4">
-                            <i class="bi bi-person-badge me-2"></i> Meet Our Doctors
+                            <i class="bi bi-person-badge me-2"></i> @T("Meet Our Doctors", "تعرّف على أطبائنا")
                         </a>
                     </div>
                 </div>
@@ -54,7 +76,7 @@
             <div class="col-lg-6">
                 <div class="position-relative text-center" data-aos="fade-left" data-aos-delay="300">
                     <div class="hero-visual-shell">
-                        <img src="~/assets/img/clinic-doctor-illustration.png" alt="Illustration of an ArabClinic doctor" class="img-fluid hero-doctor-illustration" />
+                        <img src="~/assets/img/clinic-doctor-illustration.png" alt="@T("Illustration of an ArabClinic doctor", "رسم توضيحي لطبيب من عرب كلينيك")" class="img-fluid hero-doctor-illustration" />
                     </div>
                     <div class="card shadow-sm border-0 position-absolute bottom-0 start-0 m-3 p-3 bg-white text-start rounded-3 d-none d-sm-block" style="max-width: 250px;">
                         <div class="d-flex align-items-center gap-3">
@@ -62,8 +84,8 @@
                                 <i class="bi bi-clock-history fs-5"></i>
                             </div>
                             <div>
-                                <small class="text-muted d-block">Instant Booking</small>
-                                <span class="fw-bold text-dark">Same-Day Slots</span>
+                                <small class="text-muted d-block">@T("Instant Booking", "حجز فوري")</small>
+                                <span class="fw-bold text-dark">@T("Same-Day Slots", "مواعيد في اليوم نفسه")</span>
                             </div>
                         </div>
                     </div>
@@ -77,36 +99,36 @@
 <section class="section py-5 bg-light">
     <div class="container">
         <div class="text-center mb-5" data-aos="fade-up">
-            <h6 class="text-primary fw-bold text-uppercase">Clinic Workspace</h6>
-            <h2 class="fw-bold">Everything You Need In One System</h2>
-            <p class="text-muted">Explore clinical appointments, specialty departments, patient records, and diagnostics.</p>
+            <h6 class="text-primary fw-bold text-uppercase">@T("Clinic Workspace", "منظومة العيادة")</h6>
+            <h2 class="fw-bold">@T("Everything You Need In One System", "كل ما تحتاجه في نظام واحد")</h2>
+            <p class="text-muted">@T("Explore clinical appointments, specialty departments, patient records, and diagnostics.", "استكشف المواعيد الطبية والتخصصات وسجلات المرضى وخدمات الفحص.")</p>
         </div>
 
         <div class="row g-4">
             <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="100">
                 <div class="card h-100 border-0 shadow-sm p-4 text-center rounded-4 hover-lift">
                     <div class="text-primary fs-1 mb-3"><i class="bi bi-calendar-event"></i></div>
-                    <h4 class="fw-bold">Appointments</h4>
-                    <p class="text-muted small">Schedule visits, check real-time doctor availability, avoid conflicting slots.</p>
-                    <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">View Schedule &rarr;</a>
+                    <h4 class="fw-bold">@T("Appointments", "المواعيد")</h4>
+                    <p class="text-muted small">@T("Schedule visits, check real-time doctor availability, avoid conflicting slots.", "احجز الزيارات وراجع أوقات توفر الأطباء وتجنب تعارض المواعيد.")</p>
+                    <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">@T("View Schedule", "عرض المواعيد") &rarr;</a>
                 </div>
             </div>
 
             <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="200">
                 <div class="card h-100 border-0 shadow-sm p-4 text-center rounded-4 hover-lift">
                     <div class="text-primary fs-1 mb-3"><i class="bi bi-person-heart"></i></div>
-                    <h4 class="fw-bold">Doctors</h4>
-                    <p class="text-muted small">Qualified physicians with consultation fee details, weekly hours, and locations.</p>
-                    <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">View Doctors &rarr;</a>
+                    <h4 class="fw-bold">@T("Doctors", "الأطباء")</h4>
+                    <p class="text-muted small">@T("Qualified physicians with consultation fee details, weekly hours, and locations.", "أطباء مؤهلون مع تفاصيل رسوم الكشف وساعات العمل الأسبوعية ومواقع العيادات.")</p>
+                    <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">@T("View Doctors", "عرض الأطباء") &rarr;</a>
                 </div>
             </div>
 
             <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="300">
                 <div class="card h-100 border-0 shadow-sm p-4 text-center rounded-4 hover-lift">
                     <div class="text-primary fs-1 mb-3"><i class="bi bi-hospital"></i></div>
-                    <h4 class="fw-bold">Departments</h4>
-                    <p class="text-muted small">Comprehensive care across Cardiology, Neurology, Pediatrics, Orthopedics & more.</p>
-                    <a asp-controller="Departments" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">Departments &rarr;</a>
+                    <h4 class="fw-bold">@T("Departments", "التخصصات")</h4>
+                    <p class="text-muted small">@T("Comprehensive care across Cardiology, Neurology, Pediatrics, Orthopedics & more.", "رعاية متكاملة في القلب والأعصاب والأطفال والعظام وغيرها من التخصصات.")</p>
+                    <a asp-controller="Departments" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">@T("Departments", "التخصصات") &rarr;</a>
                 </div>
             </div>
 
@@ -115,9 +137,9 @@
             <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="400">
                 <div class="card h-100 border-0 shadow-sm p-4 text-center rounded-4 hover-lift">
                     <div class="text-primary fs-1 mb-3"><i class="bi bi-people"></i></div>
-                    <h4 class="fw-bold">Patients</h4>
-                    <p class="text-muted small">Patient registration, medical histories, allergies, and ongoing treatment tracking.</p>
-                    <a asp-controller="Patients" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">Patient Portal &rarr;</a>
+                    <h4 class="fw-bold">@T("Patients", "المرضى")</h4>
+                    <p class="text-muted small">@T("Patient registration, medical histories, allergies, and ongoing treatment tracking.", "تسجيل المرضى ومتابعة التاريخ الطبي والحساسيات وخطط العلاج.")</p>
+                    <a asp-controller="Patients" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill mt-auto">@T("Patient Portal", "بوابة المرضى") &rarr;</a>
                 </div>
             </div>
             }
@@ -130,10 +152,10 @@
     <div class="container">
         <div class="d-flex justify-content-between align-items-end mb-4" data-aos="fade-up">
             <div>
-                <h6 class="text-primary fw-bold text-uppercase">Specialties</h6>
-                <h2 class="fw-bold mb-0">Our Clinical Departments</h2>
+                <h6 class="text-primary fw-bold text-uppercase">@T("Specialties", "التخصصات")</h6>
+                <h2 class="fw-bold mb-0">@T("Our Clinical Departments", "أقسامنا الطبية")</h2>
             </div>
-            <a asp-controller="Departments" asp-action="Index" class="btn btn-outline-primary rounded-pill">View All Departments</a>
+            <a asp-controller="Departments" asp-action="Index" class="btn btn-outline-primary rounded-pill">@T("View All Departments", "عرض كل التخصصات")</a>
         </div>
 
         <div class="row g-4">
@@ -145,12 +167,12 @@
                             <div class="bg-primary-subtle text-primary p-3 rounded-circle me-3">
                                 <i class="bi bi-heart-pulse fs-3"></i>
                             </div>
-                            <span class="badge bg-secondary-subtle text-secondary rounded-pill">@spec.DoctorCount Doctors</span>
+                            <span class="badge bg-secondary-subtle text-secondary rounded-pill">@T($"{spec.DoctorCount} Doctors", $"{spec.DoctorCount} أطباء")</span>
                         </div>
-                        <h4 class="fw-bold">@spec.Name</h4>
-                        <p class="text-muted small flex-grow-1">@spec.Description</p>
+                        <h4 class="fw-bold">@SpecialtyName(spec.Name)</h4>
+                        <p class="text-muted small flex-grow-1">@SpecialtyDescription(spec.Name, spec.Description)</p>
                         <a asp-controller="Departments" asp-action="Details" asp-route-id="@spec.SpecializationId" class="text-primary text-decoration-none fw-semibold">
-                            Explore Department &rarr;
+                            @T("Explore Department", "استكشف التخصص") &rarr;
                         </a>
                     </div>
                 </div>
@@ -164,10 +186,10 @@
     <div class="container">
         <div class="d-flex justify-content-between align-items-end mb-4" data-aos="fade-up">
             <div>
-                <h6 class="text-primary fw-bold text-uppercase">Medical Team</h6>
-                <h2 class="fw-bold mb-0">Meet Our Specialists</h2>
+                <h6 class="text-primary fw-bold text-uppercase">@T("Medical Team", "الفريق الطبي")</h6>
+                <h2 class="fw-bold mb-0">@T("Meet Our Specialists", "تعرّف على أطبائنا")</h2>
             </div>
-            <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-primary rounded-pill">View All Doctors</a>
+            <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-primary rounded-pill">@T("View All Doctors", "عرض كل الأطباء")</a>
         </div>
 
         <div class="row g-4">
@@ -178,13 +200,13 @@
                     <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
                         <img src="@Url.Content(DoctorImageHelper.GetPortraitPath(doc, i))" class="card-img-top object-fit-cover" style="height: 230px; object-position: top;" alt="@doc.FullName" />
                         <div class="card-body p-4 d-flex flex-column">
-                            <span class="badge bg-primary-subtle text-primary mb-2 align-self-start">@doc.SpecializationName</span>
+                            <span class="badge bg-primary-subtle text-primary mb-2 align-self-start">@SpecialtyName(doc.SpecializationName)</span>
                             <h5 class="fw-bold mb-1">@doc.FullName</h5>
-                            <small class="text-muted mb-2"><i class="bi bi-geo-alt me-1"></i>@doc.Location</small>
-                            <p class="text-primary fw-bold fs-5 mb-3">@doc.ConsultationFee.ToString("C0") <small class="text-muted fw-normal fs-6">/ consultation</small></p>
+                            <small class="text-muted mb-2"><i class="bi bi-geo-alt me-1"></i>@Location(doc.Location)</small>
+                            <p class="text-primary fw-bold fs-5 mb-3">@doc.ConsultationFee.ToString("C0") <small class="text-muted fw-normal fs-6">@T("/ consultation", "/ للكشف")</small></p>
                             <div class="mt-auto d-grid gap-2">
-                                <a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@doc.DoctorId" class="btn btn-primary rounded-pill btn-sm">Book Appointment</a>
-                                <a asp-controller="Doctors" asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary rounded-pill btn-sm">Doctor Profile</a>
+                                <a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@doc.DoctorId" class="btn btn-primary rounded-pill btn-sm">@T("Book Appointment", "حجز موعد")</a>
+                                <a asp-controller="Doctors" asp-action="Details" asp-route-id="@doc.DoctorId" class="btn btn-outline-secondary rounded-pill btn-sm">@T("Doctor Profile", "ملف الطبيب")</a>
                             </div>
                         </div>
                     </div>
@@ -199,15 +221,15 @@
     <div class="container">
         <div class="row align-items-center justify-content-between">
             <div class="col-lg-8 mb-4 mb-lg-0">
-                <h2 class="fw-bold display-6 mb-2">Need Immediate Clinical Assistance?</h2>
-                <p class="lead mb-0 text-white-50">Our emergency desk and on-call specialist doctors are available 24 hours a day, 7 days a week.</p>
+                <h2 class="fw-bold display-6 mb-2">@T("Need Immediate Clinical Assistance?", "هل تحتاج إلى مساعدة طبية عاجلة؟")</h2>
+                <p class="lead mb-0 text-white-50">@T("Our emergency desk and on-call specialist doctors are available 24 hours a day, 7 days a week.", "فريق الطوارئ والأطباء المناوبون متاحون على مدار الساعة طوال أيام الأسبوع.")</p>
             </div>
             <div class="col-lg-4 text-lg-end">
                 <a asp-controller="Appointments" asp-action="Create" class="btn btn-light btn-lg text-primary fw-bold rounded-pill px-4 me-2">
-                    Schedule Now
+                    @T("Schedule Now", "احجز الآن")
                 </a>
                 <a href="tel:+201000000000" class="btn btn-outline-light btn-lg rounded-pill px-4">
-                    <i class="bi bi-telephone-fill me-1"></i> Call Clinic
+                    <i class="bi bi-telephone-fill me-1"></i> @T("Call Clinic", "اتصل بالعيادة")
                 </a>
             </div>
         </div>

@@ -8,6 +8,7 @@ public class Doctor
     public string Location { get; set; } = string.Empty;
     public bool IsApproved { get; set; } = true;
     public int SlotDurationMinutes { get; set; } = 30;
+    public string? ImagePath { get; set; }
 
     // Navigations
     public Users.ApplicationUser? User { get; set; }

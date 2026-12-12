@@ -73,6 +73,7 @@ internal sealed class DoctorConfiguration : IEntityTypeConfiguration<Doctor>
         builder.Property(d => d.ConsultationFee).HasColumnType("decimal(18,2)");
         builder.Property(d => d.Location).HasMaxLength(200).IsRequired();
         builder.Property(d => d.SlotDurationMinutes).HasDefaultValue(30);
+        builder.Property(d => d.ImagePath).HasMaxLength(500);
 
         builder.HasMany(d => d.Schedules)
             .WithOne(s => s.Doctor)
@@ -206,6 +207,21 @@ internal sealed class MedicalVisitConfiguration : IEntityTypeConfiguration<Medic
             .WithMany()
             .HasForeignKey(visit => visit.AppointmentId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SymptomAssessmentRecordConfiguration : IEntityTypeConfiguration<SymptomAssessmentRecord>
+{
+    public void Configure(EntityTypeBuilder<SymptomAssessmentRecord> builder)
+    {
+        builder.ToTable("SymptomAssessmentRecords");
+        builder.HasKey(item => item.SymptomAssessmentRecordId);
+        builder.Property(item => item.SuggestedSpecialization).HasMaxLength(100).IsRequired();
+        builder.Property(item => item.PossibleCondition).HasMaxLength(500).IsRequired();
+        builder.Property(item => item.Guidance).HasMaxLength(2000).IsRequired();
+        builder.HasIndex(item => new { item.PatientId, item.CreatedAt });
+        builder.HasOne(item => item.Patient).WithMany().HasForeignKey(item => item.PatientId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

@@ -9,4 +9,13 @@ public sealed record DashboardViewModel(
     string PrimaryLabel,
     string SecondaryLabel,
     string TertiaryLabel,
-    string FinancialLabel);
+    string FinancialLabel,
+    PatientDashboardInsights? PatientInsights = null);
+
+public sealed record PatientDashboardInsights(
+    DateTime? LastCheckupDate,
+    int? DaysSinceLastCheckup,
+    DateTime? UpcomingAppointmentDate,
+    string? UpcomingDoctorName,
+    string? RecentExaminationResult,
+    DateTime? RecentExaminationDate);

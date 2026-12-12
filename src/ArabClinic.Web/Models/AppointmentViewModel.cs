@@ -25,8 +25,8 @@ public sealed class AppointmentViewModel
     [Display(Name = "Doctor")]
     public string DoctorId { get; set; } = string.Empty;
 
-    [Display(Name = "Department / Specialty")]
-    public string? Department { get; set; }
+    [Display(Name = "Specialty")]
+    public int? SpecializationId { get; set; }
 
     [Required(ErrorMessage = "Please select an appointment date")]
     [Display(Name = "Date")]
@@ -42,11 +42,20 @@ public sealed class AppointmentViewModel
     public string? Notes { get; set; }
 
     public List<SelectListItem> DoctorOptions { get; set; } = [];
-    public List<SelectListItem> DepartmentOptions { get; set; } = [];
+    public List<SelectListItem> SpecializationOptions { get; set; } = [];
+    public List<AppointmentDoctorOption> DoctorChoices { get; set; } = [];
     public List<SelectListItem> PatientOptions { get; set; } = [];
 
     public string MinDateValue { get; set; } = ClinicTime.TodayInCairo().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
+
+public sealed record AppointmentDoctorOption(
+    string DoctorId,
+    string DoctorName,
+    string SpecializationName,
+    decimal ConsultationFee,
+    int SpecializationId,
+    bool Selected);
 
 public sealed class RescheduleAppointmentViewModel
 {

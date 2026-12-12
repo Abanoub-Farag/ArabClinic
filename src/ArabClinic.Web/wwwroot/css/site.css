@@ -268,10 +268,12 @@ html[data-theme="dark"] .calendar-grid,html[data-theme="dark"] .calendar-day{bac
 .portal-content .workspace-toolbar h1, .portal-content .workspace-toolbar h2 { margin: 0 0 .25rem; font-size: clamp(1.6rem,2.3vw,2.15rem); }
 .portal-content .card, .portal-content .patient-table-card, .portal-content .record-card { box-shadow: 0 8px 24px rgba(31,55,92,.07) !important; }
 .portal-sidebar-backdrop { display: none; position: fixed; inset: 0; z-index: 1035; background: rgba(3,20,50,.55); border: 0; }
+.dashboard-metric { min-height: 140px; }
 .dashboard-metric small { display: block; margin-bottom: .45rem; color: var(--muted-color); font-weight: 700; }
-.dashboard-metric strong { display: block; color: var(--heading-color); font-size: 1.8rem; line-height: 1.1; }
-.dashboard-metric span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; font-size: 1.25rem; }
-.metric-blue span { color: #1769d2; background: #e8f2ff; }.metric-violet span { color: #6f3afa; background: #f0eaff; }.metric-green span { color: #087f6a; background: #e5f6f1; }.metric-amber span { color: #a55d00; background: #fff2d9; }
+.dashboard-metric strong { display: block; color: var(--heading-color); font-size: 1.8rem; line-height: 1.15; overflow-wrap: anywhere; }
+.dashboard-metric .metric-meta { display: block; width: auto; height: auto; margin-top: .65rem; padding: 0; border-radius: 0; background: transparent; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+.dashboard-metric .metric-icon { display: grid; place-items: center; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 13px; font-size: 1.25rem; }
+.metric-blue .metric-icon { color: #1769d2; background: #e8f2ff; }.metric-violet .metric-icon { color: #6f3afa; background: #f0eaff; }.metric-green .metric-icon { color: #087f6a; background: #e5f6f1; }.metric-amber .metric-icon { color: #a55d00; background: #fff2d9; }
 .portal-action-tile { display: flex; align-items: center; gap: .9rem; min-height: 82px; padding: 1rem; color: var(--default-color); background: #f8faff; border: 1px solid #e7edf7; border-radius: 14px; text-decoration: none; }
 .portal-action-tile:hover { color: var(--default-color); background: var(--clinic-pale); border-color: rgba(22,120,242,.24); transform: translateY(-2px); }
 .portal-action-tile > i:first-child { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; color: var(--accent-deep); background: #fff; border-radius: 11px; box-shadow: 0 4px 12px rgba(31,55,92,.08); }
@@ -294,7 +296,7 @@ html[data-theme="dark"] .portal-workspace .dropdown-item:hover { background: #14
 html[data-theme="dark"] .portal-workspace .dropdown-divider { border-color: #243858; }
 html[data-theme="dark"] .portal-action-tile { background: #142443; border-color: #283d61; }
 html[data-theme="dark"] .portal-action-tile > i:first-child { background: #0a1730; }
-html[data-theme="dark"] .metric-blue span, html[data-theme="dark"] .metric-violet span, html[data-theme="dark"] .metric-green span, html[data-theme="dark"] .metric-amber span { background: #142443; }
+html[data-theme="dark"] .metric-blue .metric-icon, html[data-theme="dark"] .metric-violet .metric-icon, html[data-theme="dark"] .metric-green .metric-icon, html[data-theme="dark"] .metric-amber .metric-icon { background: #142443; }
 html[data-theme="dark"] .form-control::placeholder { color: #8fa3c5; opacity: 1; }
 html[data-theme="dark"] .form-select option { color: #f2f6ff; background: #0a1730; }
 html[data-theme="dark"] .btn-outline-secondary { color: #c4d2e9; border-color: #617394; }

@@ -13,6 +13,7 @@ public sealed record DoctorDto(
     string Location,
     bool IsApproved,
     int SlotDurationMinutes,
+    string? ImagePath,
     IReadOnlyList<DoctorScheduleDto> Schedules,
     IReadOnlyList<DoctorDayOffDto> DaysOff);
 
@@ -35,6 +36,12 @@ public sealed record DoctorSearchRequest(string? Search, int? SpecializationId, 
 public sealed record DoctorSearchResult(IReadOnlyList<DoctorDto> Items, int TotalCount, int Page, int PageSize)
 {
     public int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+}
+
+public interface IDoctorImageStorage
+{
+    Task<string> SaveAsync(Stream content, string extension, CancellationToken cancellationToken = default);
+    Task DeleteAsync(string? imagePath, CancellationToken cancellationToken = default);
 }
 
 public interface IDoctorService

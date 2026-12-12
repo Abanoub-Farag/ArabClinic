@@ -8,6 +8,7 @@ using ArabClinic.Application.MedicalRecords;
 using ArabClinic.Application.Notifications;
 using ArabClinic.Application.Patients;
 using ArabClinic.Application.Specializations;
+using ArabClinic.Application.Triage;
 using ArabClinic.Infrastructure.Persistence;
 using ArabClinic.Infrastructure.Persistence.Repositories;
 using ArabClinic.Infrastructure.Services;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IPatientRepository, PatientRepository>();
         services.AddScoped<IDoctorService, DoctorService>();
+        services.AddSingleton<IDoctorImageStorage, LocalDoctorImageStorage>();
         services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
         services.AddScoped<IAdminDoctorService, AdminDoctorService>();
         services.AddScoped<ISpecializationService, SpecializationService>();
@@ -73,6 +75,8 @@ public static class DependencyInjection
             services.AddScoped<IAccountMessageSender, BrevoAccountMessageSender>();
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
+        services.AddHttpClient("gemini", client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddScoped<ISymptomAssessmentService, SymptomAssessmentService>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
         return services;

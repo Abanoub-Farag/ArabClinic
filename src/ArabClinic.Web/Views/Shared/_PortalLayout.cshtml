@@ -5,6 +5,7 @@
 @using System.Security.Claims
 @inject IClinicSettingsService ClinicSettingsService
 @inject INotificationService NotificationService
+@inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> UserManager
 @{
     var isArabic = CultureInfo.CurrentUICulture.Name.StartsWith("ar", StringComparison.OrdinalIgnoreCase);
     string T(string english, string arabic) => isArabic ? arabic : english;
@@ -14,6 +15,10 @@
     var role = User.IsInRole(ClinicRoles.Admin) ? ClinicRoles.Admin : User.IsInRole(ClinicRoles.Doctor) ? ClinicRoles.Doctor : ClinicRoles.Patient;
     var localizedRole = role == ClinicRoles.Admin ? T("Admin", "مسؤول النظام") : role == ClinicRoles.Doctor ? T("Doctor", "طبيب") : T("Patient", "مريض");
     var notificationUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var currentUser = User.Identity?.IsAuthenticated == true ? await UserManager.GetUserAsync(User) : null;
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName)
+        ? currentUser.FullName
+        : (User.Identity?.Name?.Split('@')[0] ?? T("User", "مستخدم"));
     var unreadNotifications = string.IsNullOrWhiteSpace(notificationUserId)
         ? 0
         : await NotificationService.GetUnreadCountAsync(notificationUserId, Context.RequestAborted);
@@ -104,6 +109,7 @@
                     <div class="portal-nav-label">@T("My care", "رعايتي")</div>
                     <a asp-controller="Appointments" asp-action="Index" class="portal-nav-link @ActiveClass("Appointments", "Index", "Details")"><i class="bi bi-calendar2-check"></i><span>@T("My appointments", "مواعيدي")</span></a>
                     <a asp-controller="Appointments" asp-action="Create" class="portal-nav-link @ActiveClass("Appointments", "Create")"><i class="bi bi-calendar-plus"></i><span>@T("Book appointment", "حجز موعد")</span></a>
+                    <a asp-controller="ExamineYourself" asp-action="Index" class="portal-nav-link @ActiveClass("ExamineYourself")"><i class="bi bi-clipboard2-pulse"></i><span>@T("Examine Yourself", "افحص نفسك")</span></a>
                     <a asp-controller="Patients" asp-action="MyProfile" class="portal-nav-link @ActiveClass("Patients")"><i class="bi bi-file-medical"></i><span>@T("Records & prescriptions", "السجلات والوصفات")</span></a>
                     <a asp-controller="Invoices" asp-action="My" class="portal-nav-link @ActiveClass("Invoices")"><i class="bi bi-receipt"></i><span>@T("Invoices & payments", "الفواتير والمدفوعات")</span></a>
                     <div class="portal-nav-label">@T("Account", "الحساب")</div>
@@ -130,7 +136,7 @@
                     </form>
                     <button type="button" class="portal-icon-button theme-toggle" aria-label="@T("Toggle dark mode", "تبديل الوضع الداكن")"><i class="bi bi-moon-stars"></i></button>
                     <div class="dropdown">
-                        <button class="portal-account-button dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="portal-avatar">@((User.Identity?.Name ?? "U")[0])</span><span class="d-none d-md-block"><strong>@User.Identity?.Name</strong><small>@localizedRole</small></span></button>
+                        <button class="portal-account-button dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="portal-avatar">@displayName[0]</span><span class="d-none d-md-block"><strong>@displayName</strong><small>@localizedRole</small></span></button>
                         <ul class="dropdown-menu dropdown-menu-end shadow border-0">
                             <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="bi bi-person me-2"></i>@T("Profile settings", "إعدادات الملف")</a></li>
                             <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-shield-lock me-2"></i>@T("Change password", "تغيير كلمة المرور")</a></li>

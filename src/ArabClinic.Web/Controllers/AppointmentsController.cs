@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 
+using ArabClinic.Application.Accounts;
 using ArabClinic.Application.Appointments;
 using ArabClinic.Application.Doctors;
 using ArabClinic.Application.Specializations;
@@ -21,6 +22,7 @@ public sealed class AppointmentsController(
     IDoctorService doctorService,
     ISpecializationService specializationService,
     ArabClinic.Application.Patients.IPatientService patientService,
+    IAccountService accountService,
     TimeProvider? timeProvider = null) : Controller
 {
     [HttpGet]
@@ -68,13 +70,15 @@ public sealed class AppointmentsController(
     }
 
     [Authorize(Roles = ClinicRoles.Patient + "," + ClinicRoles.Admin)]
-    public async Task<IActionResult> Create(string? doctorId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(string? doctorId, int? specializationId, CancellationToken cancellationToken)
     {
         var today = ClinicTime.TodayInCairo(timeProvider);
         var model = new AppointmentViewModel
         {
             DoctorId = doctorId ?? string.Empty,
             PreferredDate = today,
+            SpecializationId = specializationId,
+            PreferredTime = new TimeSpan(10, 0, 0),
             MinDateValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         };
 
@@ -88,6 +92,13 @@ public sealed class AppointmentsController(
                 {
                     model.PatientId = patient.Id;
                     model.FullName = patient.FullName;
+                }
+                var account = string.IsNullOrWhiteSpace(userId) ? null : await accountService.GetProfileAsync(userId);
+                if (account is not null)
+                {
+                    model.FullName = account.FullName;
+                    model.Email = account.Email;
+                    model.Phone = account.PhoneNumber ?? string.Empty;
                 }
             }
         }
@@ -328,11 +339,19 @@ public sealed class AppointmentsController(
             Selected = d.DoctorId == model.DoctorId
         }).ToList();
 
-        model.DepartmentOptions = specializations.Select(s => new SelectListItem
+        model.DoctorChoices = doctors.Select(d => new AppointmentDoctorOption(
+            d.DoctorId,
+            d.FullName,
+            d.SpecializationName,
+            d.ConsultationFee,
+            d.SpecializationId,
+            d.DoctorId == model.DoctorId)).ToList();
+
+        model.SpecializationOptions = specializations.Select(s => new SelectListItem
         {
-            Value = s.Name,
+            Value = s.SpecializationId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Text = s.Name,
-            Selected = s.Name == model.Department
+            Selected = s.SpecializationId == model.SpecializationId
         }).ToList();
 
         if (User.IsInRole(ClinicRoles.Admin))

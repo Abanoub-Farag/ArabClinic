@@ -33,6 +33,13 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
+    @if (TempData["PatientError"] is string patientError)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @patientError
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
 
     @if (Model.Count == 0)
     {
@@ -86,8 +93,19 @@
                                 <td class="text-end pe-4">
                                     <div class="btn-group">
                                         <a asp-action="Details" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-secondary">View</a>
-                                        @if (!assigned) { <a asp-action="Edit" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-primary">Edit</a><a asp-action="Delete" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-danger">Archive</a> }
+                                        @if (!assigned) { <a asp-action="Edit" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-primary">Edit</a><button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#reset-@patient.Id" aria-expanded="false"><i class="bi bi-key me-1"></i>Reset password</button><a asp-action="Delete" asp-route-id="@patient.Id" class="btn btn-sm btn-outline-danger">Archive</a> }
                                     </div>
+                                    @if (!assigned)
+                                    {
+                                        <div class="collapse mt-2" id="reset-@patient.Id">
+                                            <form asp-action="ResetPassword" method="post" class="d-flex gap-2 justify-content-end">
+                                                <input type="hidden" name="id" value="@patient.Id" />
+                                                <label class="visually-hidden" for="password-@patient.Id">Temporary password</label>
+                                                <input id="password-@patient.Id" name="newPassword" type="password" class="form-control form-control-sm" style="max-width:220px" minlength="8" autocomplete="new-password" placeholder="Temporary password" required />
+                                                <button class="btn btn-sm btn-primary text-nowrap">Confirm reset</button>
+                                            </form>
+                                        </div>
+                                    }
                                 </td>
                             </tr>
                         }
